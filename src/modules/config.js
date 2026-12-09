@@ -7,6 +7,7 @@ import { subirImagenCloudinary, subirKitCloudinary, resizarImagenPNG, resizarIma
 import { renderStats } from "./stats.js";
 import { renderHistorial } from "./history.js";
 import { actualizarTactica, FORMACIONES, renderSelectEsquemas } from "./tactics.js";
+import { KIT_DESIGNS, KIT_COLOR_PALETTE, CHALECO_COLOR_PALETTE, KIT_QUICK_PRESETS, DEFAULT_KIT_DESIGN, generarCamisetaSVG } from "./kitDesigner.js";
 
 const DEFAULT_LOGO = "https://res.cloudinary.com/djhpfdklk/image/upload/v1785381498/11fut_logo_iqnyxk.png";
 
@@ -65,10 +66,10 @@ export function mostrarToastRapido(titulo, mensaje, esExito = true) {
     window._mostrarToastPizarraFullscreen('A', titulo, mensaje, esExito);
   }
 
-  const activeFS = document.fullscreenElement || 
-                   document.webkitFullscreenElement || 
-                   document.msFullscreenElement || 
-                   document.querySelector('.campo-layout.fullscreen');
+  const activeFS = document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.msFullscreenElement ||
+    document.querySelector('.campo-layout.fullscreen');
 
   const targetContainer = activeFS || document.body;
 
@@ -332,7 +333,7 @@ export function renderListaEsquemasCustomConfig(modoActual) {
     listaCont.innerHTML = '<div style="font-size:11px;color:#777;padding:10px;background:#0d0d0d;border-radius:6px;border:1px dashed #333;text-align:center;">' +
       'No tienes esquemas personalizados creados aún.<br>' +
       '<span style="color:#aaa;">Ve a la <strong>Cancha Táctica</strong>, mueve tus jugadores y toca <strong>"💾 GUARDAR ESQUEMA"</strong> para crear y agregarlo a tus favoritos.</span>' +
-    '</div>';
+      '</div>';
     return;
   }
 
@@ -344,17 +345,17 @@ export function renderListaEsquemasCustomConfig(modoActual) {
     const esFavorito = esqFavorito === val;
     html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#141414;border-radius:8px;border:1px solid ' + (esFavorito ? 'var(--oro)' : '#2a2a2a') + ';">' +
       '<div>' +
-        '<div style="font-size:12px;font-weight:800;color:' + (esFavorito ? 'var(--oro)' : '#fff') + ';display:flex;align-items:center;gap:6px;">' +
-          (esFavorito ? '⭐' : '📋') + ' ' + esq.nombre + ' ' +
-          (esFavorito ? '<span style="font-size:9px;background:var(--oro);color:#000;padding:1px 6px;border-radius:10px;font-weight:900;">FAVORITO</span>' : '') +
-        '</div>' +
-        '<div style="font-size:10px;color:#888;">Formato: Fútbol ' + (esq.modo || '11') + '</div>' +
+      '<div style="font-size:12px;font-weight:800;color:' + (esFavorito ? 'var(--oro)' : '#fff') + ';display:flex;align-items:center;gap:6px;">' +
+      (esFavorito ? '⭐' : '📋') + ' ' + esq.nombre + ' ' +
+      (esFavorito ? '<span style="font-size:9px;background:var(--oro);color:#000;padding:1px 6px;border-radius:10px;font-weight:900;">FAVORITO</span>' : '') +
+      '</div>' +
+      '<div style="font-size:10px;color:#888;">Formato: Fútbol ' + (esq.modo || '11') + '</div>' +
       '</div>' +
       '<div style="display:flex;gap:6px;align-items:center;">' +
-        (!esFavorito ? '<button type="button" class="btn btn-gold" onclick="window._establecerEsquemaFavoritoDirecto(\'' + val + '\', \'' + (esq.modo || '11') + '\')" style="font-size:10px;padding:4px 8px;">⭐ Hacer Favorito</button>' : '<span style="font-size:11px;color:#2ecc71;font-weight:700;">✅ Activo</span>') +
-        '<button type="button" class="btn btn-red" onclick="window._eliminarEsquemaCustom(\'' + esq.id + '\')" style="font-size:10px;padding:4px 6px;" title="Eliminar este esquema">🗑️</button>' +
+      (!esFavorito ? '<button type="button" class="btn btn-gold" onclick="window._establecerEsquemaFavoritoDirecto(\'' + val + '\', \'' + (esq.modo || '11') + '\')" style="font-size:10px;padding:4px 8px;">⭐ Hacer Favorito</button>' : '<span style="font-size:11px;color:#2ecc71;font-weight:700;">✅ Activo</span>') +
+      '<button type="button" class="btn btn-red" onclick="window._eliminarEsquemaCustom(\'' + esq.id + '\')" style="font-size:10px;padding:4px 6px;" title="Eliminar este esquema">🗑️</button>' +
       '</div>' +
-    '</div>';
+      '</div>';
   });
   html += '</div>';
   listaCont.innerHTML = html;
@@ -441,7 +442,7 @@ export function renderPerfilesPinsUI() {
   const puedeGestionarPins = esAdmin || maxContratado === 1 || isMaster;
 
   if (!puedeGestionarPins) {
-    cont.innerHTML = `
+    const designerHTML = `
       <div style="font-size:12px;color:#aaa;padding:14px;text-align:center;background:#0d0d0d;border-radius:8px;border:1px dashed #444;">
         🔒 La gestión de PINs y perfiles está reservada para el <strong>Director Deportivo (ADMIN)</strong> del club.
       </div>
@@ -519,19 +520,19 @@ export function renderPerfilesPinsUI() {
 
     <!-- LISTA DE PERFILES -->
     ${perfil.profiles.map(p => {
-      const tienePIN = p.pin && p.pin.trim() !== '';
-      const pinIcon = tienePIN ? '🔒' : '🔓';
-      const pinColor = tienePIN ? '#d4af37' : '#555';
-      const esPredeterminado = p.id === 'admin' || (maxContratado === 1 && !isMaster);
-      const tieneEquipos = p.equipos && p.equipos.length > 0;
-      const equiposTexto = tieneEquipos ? p.equipos.join(', ') : '';
-      const subLabel = tieneEquipos ? `(${equiposTexto})` : '<small style="color:#888;">(Sin equipos asignados)</small>';
-      const rolDisplay = (maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol;
+    const tienePIN = p.pin && p.pin.trim() !== '';
+    const pinIcon = tienePIN ? '🔒' : '🔓';
+    const pinColor = tienePIN ? '#d4af37' : '#555';
+    const esPredeterminado = p.id === 'admin' || (maxContratado === 1 && !isMaster);
+    const tieneEquipos = p.equipos && p.equipos.length > 0;
+    const equiposTexto = tieneEquipos ? p.equipos.join(', ') : '';
+    const subLabel = tieneEquipos ? `(${equiposTexto})` : '<small style="color:#888;">(Sin equipos asignados)</small>';
+    const rolDisplay = (maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol;
 
-      const usaFotoPropia = Boolean(p.avatarPersonalizado && p.avatarCustom);
-      const avatarMostrar = obtenerAvatarPerfil(p);
+    const usaFotoPropia = Boolean(p.avatarPersonalizado && p.avatarCustom);
+    const avatarMostrar = obtenerAvatarPerfil(p);
 
-      return `
+    return `
       <div style="background:#0d0d0d;border:1px solid ${esPredeterminado ? 'var(--oro)' : '#222'};padding:12px;border-radius:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px;">
         <!-- Fila superior: rol + ícono PIN + botón eliminar -->
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -577,7 +578,7 @@ export function renderPerfilesPinsUI() {
           </div>
         </div>
       </div>`;
-    }).join('')}
+  }).join('')}
 
     <!-- BOTÓN DE GUARDAR PERFILES Y PINS -->
     <button type="button" class="btn btn-gold" id="btn-cfg-guardar-pins" onclick="window._guardarPinsConfig()" style="font-size:12px;font-weight:900;padding:12px;width:100%;margin-top:10px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 15px rgba(212,175,55,0.25);">
@@ -618,6 +619,7 @@ export function renderPerfilesPinsUI() {
       </div>
     `}
   `;
+  targets.forEach(t => { t.innerHTML = designerHTML; });
 }
 
 export async function guardarPinsConfig() {
@@ -697,7 +699,7 @@ window._eliminarPerfilConfig = (profId) => {
   }
   const idx = perfil.profiles.findIndex(p => p.id === profId);
   if (idx === -1) return;
-  
+
   mostrarConfirmacionApp('Eliminar Perfil DT', '¿Estás seguro de eliminar este perfil de entrenador?', async () => {
     perfil.profiles.splice(idx, 1);
     autoSaveLocal();
@@ -1085,7 +1087,7 @@ window._subirCustomKit = async (fileInput, tipo) => {
     perfil.customKits[tipo] = optimizedUrl;
 
     autoSaveLocal();
-    guardarFirebase().catch(() => {});
+    guardarFirebase().catch(() => { });
     renderCustomKitsPreviews();
     if (typeof actualizarTactica === 'function') actualizarTactica('A');
     mostrarToastRapido('Uniforme Actualizado', `Kit ${tipo.replace('_', ' ').toUpperCase()} aplicado a la cancha.`, true);
@@ -1109,6 +1111,273 @@ window._limpiarCustomKits = async () => {
   mostrarToastRapido('Kits Restaurados', 'Se restauraron los kits oficiales prediseñados.', true);
 };
 
+let _kitPiezaEditando = 'titular'; // 'titular' | 'portero' | 'visita'
+
+function _asegurarKitDesign() {
+  if (!perfil.kitDesign || typeof perfil.kitDesign !== 'object') {
+    perfil.kitDesign = { ...DEFAULT_KIT_DESIGN };
+  }
+  return perfil.kitDesign;
+}
+
+export function renderKitDesignerUI(eq = 'A') {
+  const targets = [
+    document.getElementById(`cfg-kit-designer-${eq}`),
+    document.getElementById('wiz-kit-designer')
+  ].filter(Boolean);
+  if (targets.length === 0) return;
+
+  const kd = _asegurarKitDesign();
+  const isActivo = Boolean(kd.activo);
+  const tieneCustomPNG = Boolean(perfil.customKits && Object.keys(perfil.customKits).length > 0);
+
+  const svgTitular = generarCamisetaSVG({ diseno: kd.diseno || 'liso', color1: kd.color1 || '#dc2626', color2: kd.color2 || '#ffffff' });
+  const svgPortero = generarCamisetaSVG({ diseno: kd.porDiseno || 'liso', color1: kd.porColor1 || '#15803d', color2: kd.porColor2 || '#ffffff' });
+  const svgVisita = generarCamisetaSVG({ diseno: kd.visitaDiseno || 'liso', color1: kd.visitaColor1 || '#facc15', color2: kd.visitaColor2 || '#111827' });
+  const svgSupCampo = generarCamisetaSVG({ diseno: kd.diseno || 'liso', color1: kd.color1 || '#dc2626', color2: kd.color2 || '#ffffff', conChaleco: true, colorChaleco: kd.chalecoColor || 'auto' });
+  const svgSupPortero = generarCamisetaSVG({ diseno: kd.porDiseno || 'liso', color1: kd.porColor1 || '#15803d', color2: kd.porColor2 || '#ffffff', conChaleco: true, colorChaleco: kd.chalecoColor || 'auto' });
+  const chalecoSel = kd.chalecoColor || 'auto';
+
+  let disenoActual = kd.diseno || 'liso';
+  let c1Actual = kd.color1 || '#dc2626';
+  let c2Actual = kd.color2 || '#ffffff';
+  if (_kitPiezaEditando === 'portero') {
+    disenoActual = kd.porDiseno || 'liso';
+    c1Actual = kd.porColor1 || '#15803d';
+    c2Actual = kd.porColor2 || '#ffffff';
+  } else if (_kitPiezaEditando === 'visita') {
+    disenoActual = kd.visitaDiseno || 'liso';
+    c1Actual = kd.visitaColor1 || '#facc15';
+    c2Actual = kd.visitaColor2 || '#111827';
+  }
+
+  const swatchesC1 = KIT_COLOR_PALETTE.map(hex => {
+    const sel = c1Actual.toLowerCase() === hex.toLowerCase();
+    return `<button type="button" onclick="window._cambiarColorKitDesign('c1', '${hex}')" title="${hex}" style="width:24px;height:24px;border-radius:50%;background:${hex};border:${sel ? '2.5px solid var(--oro)' : '1.5px solid #444'};cursor:pointer;box-shadow:${sel ? '0 0 8px rgba(212,175,55,0.75)' : 'none'};transform:${sel ? 'scale(1.12)' : 'scale(1)'};transition:transform 0.15s ease;padding:0;"></button>`;
+  }).join('');
+
+  const swatchesC2 = KIT_COLOR_PALETTE.map(hex => {
+    const sel = c2Actual.toLowerCase() === hex.toLowerCase();
+    return `<button type="button" onclick="window._cambiarColorKitDesign('c2', '${hex}')" title="${hex}" style="width:24px;height:24px;border-radius:50%;background:${hex};border:${sel ? '2.5px solid var(--oro)' : '1.5px solid #444'};cursor:pointer;box-shadow:${sel ? '0 0 8px rgba(212,175,55,0.75)' : 'none'};transform:${sel ? 'scale(1.12)' : 'scale(1)'};transition:transform 0.15s ease;padding:0;"></button>`;
+  }).join('');
+
+  const designerHTML = `
+    <div style="background:linear-gradient(145deg, #0b131e 0%, #090c12 100%);border:1.5px solid ${isActivo ? 'var(--oro)' : '#263042'};border-radius:12px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:900;color:var(--oro);letter-spacing:0.4px;">🎨 DISEÑADOR DE UNIFORME (DISEÑOS Y COLORES)</div>
+        <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;background:${isActivo ? 'rgba(46,204,113,0.16)' : 'rgba(255,255,255,0.06)'};color:${isActivo ? '#2ecc71' : '#94a3b8'};border:1px solid ${isActivo ? 'rgba(46,204,113,0.4)' : '#333'};">
+          ${isActivo ? '✅ EN USO EN CANCHA' : 'Toca un diseño o color para activar'}
+        </span>
+      </div>
+
+      ${tieneCustomPNG ? `<div style="font-size:10.5px;color:#facc15;background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.28);border-radius:6px;padding:6px 8px;margin-bottom:10px;">⚠️ Tienes imágenes PNG propias cargadas abajo (tienen prioridad). Pulsa <b>"🧹 USAR KITS PREDETERMINADOS"</b> abajo si deseas ver este uniforme diseñado en la cancha.</div>` : ''}
+
+      <!-- ESCENARIO DE VISTA PREVIA EN VIVO (CAMPO + BANQUILLO CON CHALECO) -->
+      <div style="background:radial-gradient(ellipse at 50% 60%, rgba(16,185,129,0.16) 0%, rgba(6,10,16,0.95) 80%);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 6px;margin-bottom:12px;text-align:center;">
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:8px;">
+          <div onclick="window._cambiarPiezaKitDesign('titular')" style="cursor:pointer;padding:4px;border-radius:8px;border:1px solid ${_kitPiezaEditando === 'titular' ? 'var(--oro)' : 'transparent'};background:${_kitPiezaEditando === 'titular' ? 'rgba(212,175,55,0.08)' : 'transparent'};">
+            <img src="${svgTitular}" alt="Titular" style="height:54px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.75));">
+            <div style="font-size:9.5px;font-weight:800;color:${_kitPiezaEditando === 'titular' ? 'var(--oro)' : '#cbd5e1'};margin-top:2px;">👕 TITULAR</div>
+          </div>
+          <div onclick="window._cambiarPiezaKitDesign('portero')" style="cursor:pointer;padding:4px;border-radius:8px;border:1px solid ${_kitPiezaEditando === 'portero' ? 'var(--oro)' : 'transparent'};background:${_kitPiezaEditando === 'portero' ? 'rgba(212,175,55,0.08)' : 'transparent'};">
+            <img src="${svgPortero}" alt="Portero" style="height:54px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.75));">
+            <div style="font-size:9.5px;font-weight:800;color:${_kitPiezaEditando === 'portero' ? 'var(--oro)' : '#cbd5e1'};margin-top:2px;">🧤 PORTERO</div>
+          </div>
+          <div onclick="window._cambiarPiezaKitDesign('visita')" style="cursor:pointer;padding:4px;border-radius:8px;border:1px solid ${_kitPiezaEditando === 'visita' ? 'var(--oro)' : 'transparent'};background:${_kitPiezaEditando === 'visita' ? 'rgba(212,175,55,0.08)' : 'transparent'};">
+            <img src="${svgVisita}" alt="Visitante" style="height:54px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.75));">
+            <div style="font-size:9.5px;font-weight:800;color:${_kitPiezaEditando === 'visita' ? 'var(--oro)' : '#cbd5e1'};margin-top:2px;">👕 VISITA</div>
+          </div>
+        </div>
+
+        <!-- FILA DE BANQUILLO EN VIVO: JUGADOR + CHALECO Y PORTERO + CHALECO -->
+        <div style="border-top:1px dashed rgba(255,255,255,0.12);padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,0.03);border-radius:8px;padding:5px 6px;">
+            <img src="${svgSupCampo}" alt="Suplente Campo" style="height:44px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.75));">
+            <div style="text-align:left;">
+              <div style="font-size:9.5px;font-weight:900;color:#bef264;">🎽 BANCA JUGADOR</div>
+              <div style="font-size:8.5px;color:#94a3b8;">Uniforme + Chaleco</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,0.03);border-radius:8px;padding:5px 6px;">
+            <img src="${svgSupPortero}" alt="Portero Suplente" style="height:44px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.75));">
+            <div style="text-align:left;">
+              <div style="font-size:9.5px;font-weight:900;color:#34d399;">🧤 BANCA PORTERO</div>
+              <div style="font-size:8.5px;color:#94a3b8;">Portero + Chaleco</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRESETS RÁPIDOS DE 1 TOQUE -->
+      <div style="margin-bottom:12px;">
+        <div style="font-size:10.5px;color:#94a3b8;font-weight:800;margin-bottom:6px;">⚡ COMBINACIONES CLÁSICAS RÁPIDAS (1 TOQUE):</div>
+        <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:6px;">
+          ${KIT_QUICK_PRESETS.map(pr => {
+    const imgPr = generarCamisetaSVG({ diseno: pr.diseno, color1: pr.color1, color2: pr.color2 });
+    const esPresetActivo = isActivo && kd.diseno === pr.diseno && (kd.color1 || '').toLowerCase() === pr.color1.toLowerCase() && (kd.color2 || '').toLowerCase() === pr.color2.toLowerCase();
+    return `
+              <button type="button" onclick="window._aplicarPresetKitDesign('${pr.id}')" style="background:#111622;border:1.5px solid ${esPresetActivo ? 'var(--oro)' : '#232c3d'};border-radius:8px;padding:5px 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform 0.12s ease;">
+                <img src="${imgPr}" alt="${pr.nombre}" style="height:32px;object-fit:contain;">
+                <span style="font-size:8.8px;color:${esPresetActivo ? 'var(--oro)' : '#cbd5e1'};font-weight:700;line-height:1.1;text-align:center;">${pr.nombre}</span>
+              </button>
+            `;
+  }).join('')}
+        </div>
+      </div>
+
+      <!-- SELECTOR DE PIEZA A EDITAR -->
+      <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;margin-bottom:10px;">
+        <button type="button" class="filter-chip ${_kitPiezaEditando === 'titular' ? 'active' : ''}" onclick="window._cambiarPiezaKitDesign('titular')" style="justify-content:center;text-align:center;">👕 Editar Titular</button>
+        <button type="button" class="filter-chip ${_kitPiezaEditando === 'portero' ? 'active' : ''}" onclick="window._cambiarPiezaKitDesign('portero')" style="justify-content:center;text-align:center;">🧤 Editar Portero</button>
+        <button type="button" class="filter-chip ${_kitPiezaEditando === 'visita' ? 'active' : ''}" onclick="window._cambiarPiezaKitDesign('visita')" style="justify-content:center;text-align:center;">👕 Editar Visita</button>
+      </div>
+
+      <!-- SELECTOR DE LOS 6 DISEÑOS CON LOS COLORES ACTUALES -->
+      <div style="margin-bottom:12px;">
+        <div style="font-size:10.5px;color:#94a3b8;font-weight:800;margin-bottom:6px;">📐 DISEÑO DE LA CAMISETA (${_kitPiezaEditando.toUpperCase()}):</div>
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;">
+          ${KIT_DESIGNS.map(d => {
+    const sel = disenoActual === d.id;
+    const prevSvg = generarCamisetaSVG({ diseno: d.id, color1: c1Actual, color2: c2Actual });
+    return `
+              <button type="button" onclick="window._cambiarPatronKitDesign('${d.id}')" style="background:${sel ? 'rgba(212,175,55,0.14)' : '#121722'};border:1.5px solid ${sel ? 'var(--oro)' : '#252f42'};border-radius:8px;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;">
+                <img src="${prevSvg}" alt="${d.nombre}" style="height:36px;object-fit:contain;">
+                <span style="font-size:9.5px;font-weight:800;color:${sel ? 'var(--oro)' : '#e2e8f0'};">${d.nombre}</span>
+              </button>
+            `;
+  }).join('')}
+        </div>
+      </div>
+
+      <!-- SELECTORES DE COLOR PRINCIPAL Y SECUNDARIO -->
+      <div style="background:#0d1119;border:1px solid #1f2838;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:10px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:10.5px;color:var(--oro);font-weight:800;">🎨 COLOR PRINCIPAL:</span>
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#cbd5e1;cursor:pointer;background:#171e2c;padding:2px 8px;border-radius:6px;border:1px solid #2d3a52;">
+              <span>Libre:</span>
+              <input type="color" value="${c1Actual}" oninput="window._cambiarColorKitDesign('c1', this.value)" style="width:20px;height:20px;border:none;padding:0;background:none;cursor:pointer;">
+            </label>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">${swatchesC1}</div>
+        </div>
+
+        <div style="border-top:1px solid #1b2230;padding-top:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:10.5px;color:var(--oro);font-weight:800;">🎨 COLOR SECUNDARIO / DETALLES:</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" onclick="window._invertirColoresKitDesign()" style="background:#171e2c;border:1px solid #2d3a52;color:var(--oro);font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Intercambiar color principal y secundario">⇄ Invertir</button>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#cbd5e1;cursor:pointer;background:#171e2c;padding:2px 8px;border-radius:6px;border:1px solid #2d3a52;">
+                <span>Libre:</span>
+                <input type="color" value="${c2Actual}" oninput="window._cambiarColorKitDesign('c2', this.value)" style="width:20px;height:20px;border:none;padding:0;background:none;cursor:pointer;">
+              </label>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">${swatchesC2}</div>
+        </div>
+
+        <div style="border-top:1px solid #1b2230;padding-top:8px;">
+          <div style="font-size:10.5px;color:#bef264;font-weight:800;margin-bottom:6px;">🎽 COLOR DEL CHALECO DE SUPLENTES EN BANQUILLO:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            ${CHALECO_COLOR_PALETTE.map(ch => {
+              const isChSel = (chalecoSel || 'auto').toLowerCase() === ch.hex.toLowerCase();
+              if (ch.hex === 'auto') {
+                return `<button type="button" onclick="window._cambiarColorChalecoKit('auto')" style="background:${isChSel ? 'rgba(190,242,100,0.18)' : '#171e2c'};border:1.5px solid ${isChSel ? '#bef264' : '#2d3a52'};color:${isChSel ? '#bef264' : '#cbd5e1'};border-radius:12px;padding:3px 9px;font-size:9.5px;font-weight:800;cursor:pointer;">✨ Auto</button>`;
+              }
+              return `<button type="button" onclick="window._cambiarColorChalecoKit('${ch.hex}')" title="${ch.nombre}" style="width:23px;height:23px;border-radius:50%;background:${ch.hex};border:${isChSel ? '2.5px solid #ffffff' : '1.5px solid #333'};cursor:pointer;box-shadow:${isChSel ? '0 0 8px ' + ch.hex : 'none'};transform:${isChSel ? 'scale(1.12)' : 'scale(1)'};padding:0;"></button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  targets.forEach(t => { t.innerHTML = designerHTML; });
+}
+
+function _guardarYRefrescarKitDesign() {
+  const kd = _asegurarKitDesign();
+  kd.activo = true;
+  wizardTempKit = '__designer__';
+  if (typeof actualizarTactica === 'function') actualizarTactica('A');
+  renderKitDesignerUI('A');
+  renderKitGallery('A');
+  renderWizardKitsUI();
+  autoSaveLocal();
+  guardarFirebase().catch(() => { });
+}
+
+window._cambiarPiezaKitDesign = (pieza) => {
+  _kitPiezaEditando = pieza || 'titular';
+  renderKitDesignerUI('A');
+};
+
+window._aplicarPresetKitDesign = (presetId) => {
+  const pr = KIT_QUICK_PRESETS.find(p => p.id === presetId);
+  if (!pr) return;
+  perfil.kitDesign = {
+    activo: true,
+    diseno: pr.diseno,
+    color1: pr.color1,
+    color2: pr.color2,
+    porDiseno: 'liso',
+    porColor1: pr.porColor1,
+    porColor2: pr.porColor2,
+    visitaDiseno: 'liso',
+    visitaColor1: pr.visitaColor1,
+    visitaColor2: pr.visitaColor2,
+    chalecoColor: (perfil.kitDesign && perfil.kitDesign.chalecoColor) || 'auto'
+  };
+  _guardarYRefrescarKitDesign();
+  mostrarToastRapido('Uniforme Aplicado', `👕 Combinación "${pr.nombre}" aplicada a la cancha.`);
+};
+
+window._cambiarPatronKitDesign = (disenoId) => {
+  const kd = _asegurarKitDesign();
+  if (_kitPiezaEditando === 'portero') kd.porDiseno = disenoId;
+  else if (_kitPiezaEditando === 'visita') kd.visitaDiseno = disenoId;
+  else kd.diseno = disenoId;
+  _guardarYRefrescarKitDesign();
+};
+
+window._cambiarColorKitDesign = (cual, hex) => {
+  const kd = _asegurarKitDesign();
+  if (_kitPiezaEditando === 'portero') {
+    if (cual === 'c1') kd.porColor1 = hex;
+    else kd.porColor2 = hex;
+  } else if (_kitPiezaEditando === 'visita') {
+    if (cual === 'c1') kd.visitaColor1 = hex;
+    else kd.visitaColor2 = hex;
+  } else {
+    if (cual === 'c1') kd.color1 = hex;
+    else kd.color2 = hex;
+  }
+  _guardarYRefrescarKitDesign();
+};
+
+window._cambiarColorChalecoKit = (hexVal) => {
+  const kd = _asegurarKitDesign();
+  kd.chalecoColor = hexVal || 'auto';
+  _guardarYRefrescarKitDesign();
+};
+
+window._invertirColoresKitDesign = () => {
+  const kd = _asegurarKitDesign();
+  if (_kitPiezaEditando === 'portero') {
+    const tmp = kd.porColor1;
+    kd.porColor1 = kd.porColor2;
+    kd.porColor2 = tmp;
+  } else if (_kitPiezaEditando === 'visita') {
+    const tmp = kd.visitaColor1;
+    kd.visitaColor1 = kd.visitaColor2;
+    kd.visitaColor2 = tmp;
+  } else {
+    const tmp = kd.color1;
+    kd.color1 = kd.color2;
+    kd.color2 = tmp;
+  }
+  _guardarYRefrescarKitDesign();
+};
+
 export function renderKitGallery(eq) {
   const containerKits = document.getElementById('cfg-sec-kits');
   const esAdmin = esAdminOEntrenadorUnico(currentProfile);
@@ -1122,19 +1391,22 @@ export function renderKitGallery(eq) {
     return;
   }
 
-  const gallery = document.getElementById(`cfg-kit-gallery-${eq}`);
+  renderKitDesignerUI(eq);
   renderCustomKitsPreviews();
+
+  const gallery = document.getElementById(`cfg-kit-gallery-${eq}`);
   if (!gallery) return;
 
+  const usaDesigner = Boolean(perfil.kitDesign && perfil.kitDesign.activo);
   const kitActual = perfil.kitA || 'predeterminado';
   kitSeleccionadoA = kitActual;
 
   gallery.innerHTML = KITS.map(k => {
-    const sel = k.id === kitActual;
+    const sel = !usaDesigner && k.id === kitActual;
     return `
       <div style="border:2px solid ${sel ? 'var(--oro)' : '#333'};border-radius:8px;padding:6px;background:#0d0d0d;cursor:pointer;text-align:center;" onclick="window._seleccionarKit('${eq}', '${k.id}')">
         <img src="${k.local}" style="height:40px;object-fit:contain;">
-        <div style="font-size:10px;color:#aaa;margin-top:2px;">${k.nombre}</div>
+        <div style="font-size:10px;color:${sel ? 'var(--oro)' : '#aaa'};font-weight:${sel ? '800' : '400'};margin-top:2px;">${k.nombre}${sel ? ' ✓' : ''}</div>
       </div>
     `;
   }).join('');
@@ -1142,7 +1414,15 @@ export function renderKitGallery(eq) {
 
 window._seleccionarKit = (eq, kitId) => {
   kitSeleccionadoA = kitId;
+  perfil.kitA = kitId;
+  if (perfil.kitDesign) {
+    perfil.kitDesign.activo = false;
+  }
   renderKitGallery(eq);
+  if (typeof actualizarTactica === 'function') actualizarTactica('A');
+  autoSaveLocal();
+  guardarFirebase().catch(() => { });
+  mostrarToastRapido('Kit Seleccionado', '🎽 Kit clásico de galería aplicado.');
 };
 
 export async function guardarKits() {
@@ -1233,7 +1513,7 @@ export async function cambiarPin() {
   }
 
   const nuevo = document.getElementById('cfg-pin-nuevo')?.value.trim();
-  const conf  = document.getElementById('cfg-pin-conf')?.value.trim();
+  const conf = document.getElementById('cfg-pin-conf')?.value.trim();
 
   if (!nuevo || nuevo.length < 6) return mostrarNotificacionApp('Contraseña Inválida', 'La contraseña debe tener al menos 6 caracteres', false);
   if (nuevo !== conf) return mostrarNotificacionApp('No Coincide', 'Las contraseñas ingresadas no coinciden', false);
@@ -1280,6 +1560,7 @@ export function cerrarSesion() {
     if (pinInput) pinInput.value = '';
     const statusEl = document.getElementById('login-status');
     if (statusEl) statusEl.textContent = '';
+    document.documentElement.classList.remove('is-superadmin-mode');
     localStorage.clear();
     sessionStorage.clear();
     window.location.href = window.location.origin + window.location.pathname;
@@ -1491,8 +1772,8 @@ export function generarHTMLTablaPlanes(ciclo = 'mensual') {
         </thead>
         <tbody>
           ${TABLA_PLANES_SAAS.map(p => {
-            const precioDisplay = esAnual ? `$${p.anual} USD / año` : `$${p.mensual} USD / mes`;
-            return `
+    const precioDisplay = esAnual ? `$${p.anual} USD / año` : `$${p.mensual} USD / mes`;
+    return `
             <tr style="border-bottom:1px solid rgba(255,255,255,0.06);transition:background 0.2s;" onmouseover="this.style.background='rgba(212,175,55,0.08)'" onmouseout="this.style.background='transparent'">
               <td style="padding:9px 8px;font-weight:800;color:#fff;">
                 ${p.dts} ${p.dts === 1 ? 'DT' : 'DTs'}
@@ -1515,7 +1796,7 @@ export function generarHTMLTablaPlanes(ciclo = 'mensual') {
               </td>
             </tr>
             `;
-          }).join('')}
+  }).join('')}
         </tbody>
       </table>
     </div>
@@ -1523,8 +1804,8 @@ export function generarHTMLTablaPlanes(ciclo = 'mensual') {
     <!-- VISTA EN TARJETAS RESPONSIVE (MÓVIL) -->
     <div class="tabla-planes-mobile" style="flex-direction:column;gap:10px;margin:8px 0;">
       ${TABLA_PLANES_SAAS.map(p => {
-        const precio = esAnual ? p.anual : p.mensual;
-        return `
+    const precio = esAnual ? p.anual : p.mensual;
+    return `
         <div style="background:#111;border:1px solid ${p.admin ? 'rgba(212,175,55,0.3)' : '#282828'};border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:900;color:#fff;">
@@ -1547,7 +1828,7 @@ export function generarHTMLTablaPlanes(ciclo = 'mensual') {
           </button>
         </div>
         `;
-      }).join('')}
+  }).join('')}
     </div>
   `;
 }
@@ -1728,8 +2009,8 @@ function renderWizardCategoriasUI() {
   let html = '';
   for (let i = 0; i < numCats; i++) {
     const defaultVal = wizardTempCats[i] || (i === 0 ? 'Sub-14' : (i === 1 ? 'Sub-16' : (i === 2 ? 'Sub-18' : `Categoría ${i + 1}`)));
-    const label = dtsCount === 1 
-      ? `🧢 Nombre de la Categoría Principal del Club:` 
+    const label = dtsCount === 1
+      ? `🧢 Nombre de la Categoría Principal del Club:`
       : `🧢 Nombre de la Categoría #${i + 1} (Asignada a DT #${i + 1}):`;
 
     html += `
@@ -1777,7 +2058,7 @@ window._subirCustomKitWiz = async (fileInput, tipo) => {
       prev.innerHTML = `<img src="${optimizedUrl}" style="height:35px;object-fit:contain;">`;
     }
     autoSaveLocal();
-    guardarFirebase().catch(() => {});
+    guardarFirebase().catch(() => { });
     mostrarToastRapido('Uniforme Subido', `Kit ${tipo.replace('_', ' ').toUpperCase()} cargado.`, true);
   } catch (err) {
     console.error('Error procesando kit en wizard:', err);
@@ -1788,22 +2069,23 @@ window._subirCustomKitWiz = async (fileInput, tipo) => {
 };
 
 function renderWizardKitsUI() {
+  renderKitDesignerUI('A');
+
   const gallery = document.getElementById('wiz-kit-gallery');
   if (!gallery) return;
 
+  const usaDesigner = wizardTempKit === '__designer__' || Boolean(perfil.kitDesign && perfil.kitDesign.activo);
   const kitList = (KITS && KITS.length) ? KITS : [{ id: 'predeterminado', nombre: 'Kit Predeterminado' }];
 
   gallery.innerHTML = kitList.map(k => {
-    const isSelected = wizardTempKit === k.id;
+    const isSelected = !usaDesigner && wizardTempKit === k.id;
     return `
-      <div class="card" style="border-color:${isSelected ? 'var(--oro)' : 'rgba(255,255,255,0.1)'};background:${isSelected ? 'rgba(212,175,55,0.12)' : 'rgba(0,0,0,0.4)'};padding:12px;cursor:pointer;" onclick="window._seleccionarKitWiz('${k.id}')">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <div style="font-weight:800;color:${isSelected ? 'var(--oro)' : '#fff'};font-size:13px;">${k.nombre} ${isSelected ? '✓ (SELECCIONADO)' : ''}</div>
+      <div class="card" style="margin:0;border-color:${isSelected ? 'var(--oro)' : 'rgba(255,255,255,0.1)'};background:${isSelected ? 'rgba(212,175,55,0.12)' : 'rgba(0,0,0,0.4)'};padding:10px;cursor:pointer;text-align:center;" onclick="window._seleccionarKitWiz('${k.id}')">
+        <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:6px;">
+          <img src="${k.local}" style="max-height:52px;object-fit:contain;" title="Camiseta Local">
+          ${k.visita ? `<img src="${k.visita}" style="max-height:52px;object-fit:contain;" title="Camiseta Visitante">` : ''}
         </div>
-        <div style="display:flex;gap:10px;align-items:center;justify-content:center;">
-          <img src="${k.local}" style="max-height:75px;object-fit:contain;" title="Camiseta Local">
-          <img src="${k.visita}" style="max-height:75px;object-fit:contain;" title="Camiseta Visitante">
-        </div>
+        <div style="font-weight:800;color:${isSelected ? 'var(--oro)' : '#ccc'};font-size:11.5px;">${k.nombre}${isSelected ? ' ✓' : ''}</div>
       </div>
     `;
   }).join('');
@@ -1811,6 +2093,9 @@ function renderWizardKitsUI() {
 
 window._seleccionarKitWiz = (kitId) => {
   wizardTempKit = kitId;
+  if (perfil.kitDesign) {
+    perfil.kitDesign.activo = false;
+  }
   renderWizardKitsUI();
 };
 
@@ -1841,7 +2126,12 @@ export async function finalizarOnboardingWizard() {
 
     perfil.categorias = wizardTempCats;
     perfil.categoriaActiva = wizardTempCats[0] || '';
-    perfil.kitA = wizardTempKit;
+    if (wizardTempKit === '__designer__' || (perfil.kitDesign && perfil.kitDesign.activo)) {
+      perfil.kitDesign.activo = true;
+    } else if (wizardTempKit) {
+      perfil.kitA = wizardTempKit;
+      if (perfil.kitDesign) perfil.kitDesign.activo = false;
+    }
 
     // Generar perfiles según el plan elegido
     if (!plan.admin) {
@@ -2060,7 +2350,7 @@ export async function guardarDatosPersonalesConfig() {
       whatsapp: perfil.whatsapp,
       club: perfil.club || '11FUT MANAGER',
       updatedAt: new Date().toISOString()
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch(() => { });
 
     mostrarNotificacionApp('Datos Actualizados', '✅ Correo y teléfono de contacto guardados correctamente.');
   } catch (err) {
@@ -2123,69 +2413,69 @@ export async function abrirModalReportarPago(montoSugerido = '', planDtsSugerido
       return;
     }
 
-  let metodoSeleccionado = pasarelasActivas[0][0];
-  let screenshotBase64 = '';
+    let metodoSeleccionado = pasarelasActivas[0][0];
+    let screenshotBase64 = '';
 
-  // Determinar plan inicial y ciclo interactivo
-  let planDtsSeleccionado = planDtsSugerido || ((perfil.profiles && Array.isArray(perfil.profiles))
-    ? Math.max(1, perfil.profiles.filter(p => p.rol === 'DT').length)
-    : (perfil.maxPerfiles || 1));
-  let cicloSeleccionado = (cicloSugerido === 'anual') ? 'anual' : 'mensual';
+    // Determinar plan inicial y ciclo interactivo
+    let planDtsSeleccionado = planDtsSugerido || ((perfil.profiles && Array.isArray(perfil.profiles))
+      ? Math.max(1, perfil.profiles.filter(p => p.rol === 'DT').length)
+      : (perfil.maxPerfiles || 1));
+    let cicloSeleccionado = (cicloSugerido === 'anual') ? 'anual' : 'mensual';
 
-  function renderFormularioPago() {
-    const configMetodo = pasarelas[metodoSeleccionado] || {};
-    const planActual = obtenerPlanPorDTs(planDtsSeleccionado);
-    const precioPlan = cicloSeleccionado === 'anual' ? planActual.anual.toFixed(2) : planActual.mensual.toFixed(2);
-    const defMonto = montoSugerido || precioPlan;
+    function renderFormularioPago() {
+      const configMetodo = pasarelas[metodoSeleccionado] || {};
+      const planActual = obtenerPlanPorDTs(planDtsSeleccionado);
+      const precioPlan = cicloSeleccionado === 'anual' ? planActual.anual.toFixed(2) : planActual.mensual.toFixed(2);
+      const defMonto = montoSugerido || precioPlan;
 
-    let textoCopiar = '';
-    let datosHTML = '';
+      let textoCopiar = '';
+      let datosHTML = '';
 
-    if (metodoSeleccionado === 'pagoMovil') {
-      textoCopiar = `Banco: ${configMetodo.banco}\nTeléfono: ${configMetodo.telefono}\nCédula: ${configMetodo.cedula}\nTitular: ${configMetodo.titular}`;
-      datosHTML = `
+      if (metodoSeleccionado === 'pagoMovil') {
+        textoCopiar = `Banco: ${configMetodo.banco}\nTeléfono: ${configMetodo.telefono}\nCédula: ${configMetodo.cedula}\nTitular: ${configMetodo.titular}`;
+        datosHTML = `
         <div>🏦 Banco: <b>${configMetodo.banco}</b></div>
         <div>📱 Teléfono: <b>${configMetodo.telefono}</b></div>
         <div>🪪 Cédula / RIF: <b>${configMetodo.cedula}</b></div>
         <div>👤 Titular: <b>${configMetodo.titular}</b></div>
       `;
-    } else if (metodoSeleccionado === 'binance') {
-      textoCopiar = `Binance Pay ID: ${configMetodo.payId}\nCorreo: ${configMetodo.correo}\nRed: ${configMetodo.red}`;
-      datosHTML = `
+      } else if (metodoSeleccionado === 'binance') {
+        textoCopiar = `Binance Pay ID: ${configMetodo.payId}\nCorreo: ${configMetodo.correo}\nRed: ${configMetodo.red}`;
+        datosHTML = `
         <div>🟡 Binance Pay ID: <b>${configMetodo.payId}</b></div>
         <div>📧 Correo Binance: <b>${configMetodo.correo}</b></div>
         <div>🌐 Red: <b>${configMetodo.red || 'Binance Pay / BEP20'}</b></div>
       `;
-    } else if (metodoSeleccionado === 'zelle') {
-      textoCopiar = `Correo Zelle: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
-      datosHTML = `
+      } else if (metodoSeleccionado === 'zelle') {
+        textoCopiar = `Correo Zelle: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
+        datosHTML = `
         <div>📧 Correo Zelle: <b>${configMetodo.correo}</b></div>
         <div>👤 Titular: <b>${configMetodo.titular}</b></div>
       `;
-    } else if (metodoSeleccionado === 'airtm') {
-      textoCopiar = `Correo Airtm: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
-      datosHTML = `
+      } else if (metodoSeleccionado === 'airtm') {
+        textoCopiar = `Correo Airtm: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
+        datosHTML = `
         <div>📧 Correo Airtm: <b>${configMetodo.correo}</b></div>
         <div>👤 Titular: <b>${configMetodo.titular}</b></div>
       `;
-    } else if (metodoSeleccionado === 'zinli') {
-      textoCopiar = `Correo Zinli: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
-      datosHTML = `
+      } else if (metodoSeleccionado === 'zinli') {
+        textoCopiar = `Correo Zinli: ${configMetodo.correo}\nTitular: ${configMetodo.titular}`;
+        datosHTML = `
         <div>📧 Correo Zinli: <b>${configMetodo.correo}</b></div>
         <div>👤 Titular: <b>${configMetodo.titular}</b></div>
       `;
-    } else if (metodoSeleccionado === 'paypal') {
-      textoCopiar = `Correo PayPal: ${configMetodo.correo}\nEnlace: ${configMetodo.link}`;
-      datosHTML = `
+      } else if (metodoSeleccionado === 'paypal') {
+        textoCopiar = `Correo PayPal: ${configMetodo.correo}\nEnlace: ${configMetodo.link}`;
+        datosHTML = `
         <div>📧 Correo PayPal: <b>${configMetodo.correo}</b></div>
         ${configMetodo.link ? `<div>🔗 Enlace directo: <b>${configMetodo.link}</b></div>` : ''}
         <div style="font-size:11px;color:#f39c12;margin-top:4px;">⚠️ El cliente cubre la comisión de PayPal (~5.4% + $0.30 USD) para recibir el monto neto.</div>
       `;
-    }
+      }
 
-    let camposDinamicosHTML = '';
-    if (metodoSeleccionado === 'pagoMovil') {
-      camposDinamicosHTML = `
+      let camposDinamicosHTML = '';
+      if (metodoSeleccionado === 'pagoMovil') {
+        camposDinamicosHTML = `
         <label style="font-size:11px;color:#888;">Tu Banco Emisor:</label>
         <input type="text" id="rep-banco-emisor" placeholder="ej. Banesco, Mercantil, Venezuela">
         <label style="font-size:11px;color:#888;">Teléfono desde el que pagaste:</label>
@@ -2193,38 +2483,38 @@ export async function abrirModalReportarPago(montoSugerido = '', planDtsSugerido
         <label style="font-size:11px;color:#888;">Monto pagado en Bolívares (Bs) o equivalente USD:</label>
         <input type="text" id="rep-monto" value="${defMonto} USD" placeholder="ej. 1.850 Bs o 15 USD">
       `;
-    } else if (metodoSeleccionado === 'binance') {
-      camposDinamicosHTML = `
+      } else if (metodoSeleccionado === 'binance') {
+        camposDinamicosHTML = `
         <label style="font-size:11px;color:#888;">Tu Nickname / Pay ID o Correo Binance:</label>
         <input type="text" id="rep-binance-id" placeholder="ej. MiUsuario / 12345678">
         <label style="font-size:11px;color:#888;">Monto enviado en USDT:</label>
         <input type="number" id="rep-monto" value="${defMonto}" placeholder="ej. 15.00" step="0.01">
       `;
-    } else if (metodoSeleccionado === 'zelle') {
-      camposDinamicosHTML = `
+      } else if (metodoSeleccionado === 'zelle') {
+        camposDinamicosHTML = `
         <label style="font-size:11px;color:#888;">Nombre del Titular de la Cuenta Zelle Emisora:</label>
         <input type="text" id="rep-zelle-titular" placeholder="ej. Carlos Pérez">
         <label style="font-size:11px;color:#888;">Monto enviado en USD:</label>
         <input type="number" id="rep-monto" value="${defMonto}" placeholder="ej. 15.00" step="0.01">
       `;
-    } else if (metodoSeleccionado === 'airtm' || metodoSeleccionado === 'zinli') {
-      camposDinamicosHTML = `
+      } else if (metodoSeleccionado === 'airtm' || metodoSeleccionado === 'zinli') {
+        camposDinamicosHTML = `
         <label style="font-size:11px;color:#888;">Tu Correo de ${configMetodo.nombre || metodoSeleccionado}:</label>
         <input type="text" id="rep-email-emisor" placeholder="ej. mi-correo@gmail.com">
         <label style="font-size:11px;color:#888;">Monto enviado en USD:</label>
         <input type="number" id="rep-monto" value="${defMonto}" placeholder="ej. 15.00" step="0.01">
       `;
-    } else if (metodoSeleccionado === 'paypal') {
-      camposDinamicosHTML = `
+      } else if (metodoSeleccionado === 'paypal') {
+        camposDinamicosHTML = `
         <label style="font-size:11px;color:#888;">Tu Correo PayPal:</label>
         <input type="text" id="rep-paypal-email" placeholder="ej. mi-paypal@gmail.com">
         <label style="font-size:11px;color:#888;">Monto Neto Enviado en USD:</label>
         <input type="number" id="rep-monto" value="${defMonto}" placeholder="ej. 15.00" step="0.01" oninput="window._calcularComisionPayPal(this.value)">
         <div id="rep-paypal-calc-info" style="font-size:11px;color:var(--oro);margin:4px 0 8px;"></div>
       `;
-    }
+      }
 
-    modalContent.innerHTML = `
+      modalContent.innerHTML = `
       <div class="modal-title">💳 REPORTAR PAGO DE MEMBRESÍA</div>
 
       <!-- SELECTOR INTERACTIVO DE PLAN Y CICLO -->
@@ -2320,147 +2610,147 @@ export async function abrirModalReportarPago(montoSugerido = '', planDtsSugerido
       </div>
     `;
 
-    // Eventos selector de plan interactivo
-    document.getElementById('rep-select-plan-dts')?.addEventListener('change', (e) => {
-      planDtsSeleccionado = parseInt(e.target.value, 10) || 1;
-      const p = obtenerPlanPorDTs(planDtsSeleccionado);
-      montoSugerido = (cicloSeleccionado === 'anual' ? p.anual : p.mensual).toFixed(2);
-      renderFormularioPago();
-    });
+      // Eventos selector de plan interactivo
+      document.getElementById('rep-select-plan-dts')?.addEventListener('change', (e) => {
+        planDtsSeleccionado = parseInt(e.target.value, 10) || 1;
+        const p = obtenerPlanPorDTs(planDtsSeleccionado);
+        montoSugerido = (cicloSeleccionado === 'anual' ? p.anual : p.mensual).toFixed(2);
+        renderFormularioPago();
+      });
 
-    document.getElementById('rep-btn-mensual')?.addEventListener('click', () => {
-      cicloSeleccionado = 'mensual';
-      const p = obtenerPlanPorDTs(planDtsSeleccionado);
-      montoSugerido = p.mensual.toFixed(2);
-      renderFormularioPago();
-    });
+      document.getElementById('rep-btn-mensual')?.addEventListener('click', () => {
+        cicloSeleccionado = 'mensual';
+        const p = obtenerPlanPorDTs(planDtsSeleccionado);
+        montoSugerido = p.mensual.toFixed(2);
+        renderFormularioPago();
+      });
 
-    document.getElementById('rep-btn-anual')?.addEventListener('click', () => {
-      cicloSeleccionado = 'anual';
-      const p = obtenerPlanPorDTs(planDtsSeleccionado);
-      montoSugerido = p.anual.toFixed(2);
-      renderFormularioPago();
-    });
+      document.getElementById('rep-btn-anual')?.addEventListener('click', () => {
+        cicloSeleccionado = 'anual';
+        const p = obtenerPlanPorDTs(planDtsSeleccionado);
+        montoSugerido = p.anual.toFixed(2);
+        renderFormularioPago();
+      });
 
-    // Eventos pasarela
-    document.getElementById('rep-select-metodo')?.addEventListener('change', (e) => {
-      metodoSeleccionado = e.target.value;
-      renderFormularioPago();
-    });
+      // Eventos pasarela
+      document.getElementById('rep-select-metodo')?.addEventListener('change', (e) => {
+        metodoSeleccionado = e.target.value;
+        renderFormularioPago();
+      });
 
-    document.getElementById('btn-copiar-datos-pago')?.addEventListener('click', () => {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(textoCopiar).then(() => {
-          mostrarToastRapido('Copiado', 'Datos de pago copiados al portapapeles.', true);
-        });
-      }
-    });
-
-    document.getElementById('rep-comprobante-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const label = document.getElementById('rep-comprobante-label');
-        if (label) label.innerHTML = `⏳ Comprimiendo comprobante...`;
-        try {
-          const resized = await resizarImagen(file, 800);
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            screenshotBase64 = ev.target.result;
-            if (label) label.innerHTML = `✅ <span style="color:#2ecc71;font-weight:bold;">${file.name}</span> adjunto exitosamente`;
-          };
-          reader.readAsDataURL(resized);
-        } catch (err) {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            screenshotBase64 = ev.target.result;
-            if (label) label.innerHTML = `✅ <span style="color:#2ecc71;font-weight:bold;">${file.name}</span> adjunto exitosamente`;
-          };
-          reader.readAsDataURL(file);
+      document.getElementById('btn-copiar-datos-pago')?.addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(textoCopiar).then(() => {
+            mostrarToastRapido('Copiado', 'Datos de pago copiados al portapapeles.', true);
+          });
         }
-      }
-    });
+      });
 
-    document.getElementById('btn-enviar-reporte-pago')?.addEventListener('click', async () => {
-      const refVal = document.getElementById('rep-ref-4')?.value.trim();
-      const montoVal = document.getElementById('rep-monto')?.value.trim();
-
-      if (!refVal || refVal.length !== 4) {
-        return mostrarNotificacionApp('Referencia Inválida', 'Por favor ingresa exactamente los últimos 4 dígitos de la referencia bancaria o ID de transacción.', false);
-      }
-
-      const btnSubmit = document.getElementById('btn-enviar-reporte-pago');
-      if (btnSubmit) {
-        btnSubmit.disabled = true;
-        btnSubmit.textContent = '⏳ Enviando reporte...';
-      }
-
-      try {
-        const userUid = (auth && auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : (perfil.email || 'club');
-        const pagoId = `pago_${Date.now()}`;
-        const planFinal = obtenerPlanPorDTs(planDtsSeleccionado);
-        const montoFinal = montoVal || precioPlan;
-
-        const payloadPago = {
-          id: pagoId,
-          clubId: userUid,
-          clubNombre: perfil.club || 'Club Registrado',
-          clubEmail: perfil.email || '',
-          clubWhatsapp: perfil.whatsapp || '',
-          plan: planFinal.nombre,
-          dts: planFinal.dts,
-          ciclo: cicloSeleccionado.toUpperCase(),
-          metodo: configMetodo.nombre || metodoSeleccionado,
-          monto: montoFinal,
-          moneda: configMetodo.moneda || 'USD',
-          referencia: refVal,
-          comprobanteUrl: screenshotBase64 || '',
-          fechaReporte: new Date().toISOString(),
-          estado: 'PENDIENTE',
-          createdAt: new Date().toISOString()
-        };
-
-        await setDoc(doc(db, 'pagos_reportados', pagoId), payloadPago);
-
-        // Actualizar estado del club en memoria y nube a EN_REVISION
-        perfil.estadoCuenta = 'EN_REVISION';
-        autoSaveLocal();
-        await guardarFirebase();
-
-        modal.style.display = 'none';
-
-        mostrarConfirmacionApp(
-          '¡Reporte Enviado!',
-          `Tu pago para el ${planFinal.nombre} (${planFinal.dts} DT${planFinal.dts > 1 ? 's' : ''} - Ciclo ${cicloSeleccionado.toUpperCase()}) por un monto de $${montoFinal} USD con referencia final ...${refVal} ha sido reportado exitosamente. En breve el Administrador verificará tu transacción y activará tu membresía. ¿Deseas notificarlo por WhatsApp ahora?`,
-          () => {
-            const msg = encodeURIComponent(`Hola, acabo de reportar mi pago en 11FUT MANAGER (${payloadPago.metodo}, Monto: ${payloadPago.monto}, Plan: ${planFinal.nombre} ${cicloSeleccionado.toUpperCase()}, Ref: ...${refVal}). Mi club es ${perfil.club}.`);
-            window.open(`https://wa.me/584141401560?text=${msg}`, '_blank');
+      document.getElementById('rep-comprobante-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const label = document.getElementById('rep-comprobante-label');
+          if (label) label.innerHTML = `⏳ Comprimiendo comprobante...`;
+          try {
+            const resized = await resizarImagen(file, 800);
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              screenshotBase64 = ev.target.result;
+              if (label) label.innerHTML = `✅ <span style="color:#2ecc71;font-weight:bold;">${file.name}</span> adjunto exitosamente`;
+            };
+            reader.readAsDataURL(resized);
+          } catch (err) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              screenshotBase64 = ev.target.result;
+              if (label) label.innerHTML = `✅ <span style="color:#2ecc71;font-weight:bold;">${file.name}</span> adjunto exitosamente`;
+            };
+            reader.readAsDataURL(file);
           }
-        );
-
-      } catch (err) {
-        console.error('Error reportando pago:', err);
-        mostrarNotificacionApp('Error', 'No se pudo enviar el reporte de pago: ' + err.message, false);
-        if (btnSubmit) {
-          btnSubmit.disabled = false;
-          btnSubmit.textContent = `🚀 ENVIAR REPORTE DE PAGO ($${precioPlan} USD)`;
         }
-      }
-    });
-  }
+      });
 
-  window._calcularComisionPayPal = (montoNeto) => {
-    const net = parseFloat(montoNeto) || 0;
-    const calcInfo = document.getElementById('rep-paypal-calc-info');
-    if (!calcInfo) return;
-    if (net <= 0) {
-      calcInfo.textContent = '';
-      return;
+      document.getElementById('btn-enviar-reporte-pago')?.addEventListener('click', async () => {
+        const refVal = document.getElementById('rep-ref-4')?.value.trim();
+        const montoVal = document.getElementById('rep-monto')?.value.trim();
+
+        if (!refVal || refVal.length !== 4) {
+          return mostrarNotificacionApp('Referencia Inválida', 'Por favor ingresa exactamente los últimos 4 dígitos de la referencia bancaria o ID de transacción.', false);
+        }
+
+        const btnSubmit = document.getElementById('btn-enviar-reporte-pago');
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = '⏳ Enviando reporte...';
+        }
+
+        try {
+          const userUid = (auth && auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : (perfil.email || 'club');
+          const pagoId = `pago_${Date.now()}`;
+          const planFinal = obtenerPlanPorDTs(planDtsSeleccionado);
+          const montoFinal = montoVal || precioPlan;
+
+          const payloadPago = {
+            id: pagoId,
+            clubId: userUid,
+            clubNombre: perfil.club || 'Club Registrado',
+            clubEmail: perfil.email || '',
+            clubWhatsapp: perfil.whatsapp || '',
+            plan: planFinal.nombre,
+            dts: planFinal.dts,
+            ciclo: cicloSeleccionado.toUpperCase(),
+            metodo: configMetodo.nombre || metodoSeleccionado,
+            monto: montoFinal,
+            moneda: configMetodo.moneda || 'USD',
+            referencia: refVal,
+            comprobanteUrl: screenshotBase64 || '',
+            fechaReporte: new Date().toISOString(),
+            estado: 'PENDIENTE',
+            createdAt: new Date().toISOString()
+          };
+
+          await setDoc(doc(db, 'pagos_reportados', pagoId), payloadPago);
+
+          // Actualizar estado del club en memoria y nube a EN_REVISION
+          perfil.estadoCuenta = 'EN_REVISION';
+          autoSaveLocal();
+          await guardarFirebase();
+
+          modal.style.display = 'none';
+
+          mostrarConfirmacionApp(
+            '¡Reporte Enviado!',
+            `Tu pago para el ${planFinal.nombre} (${planFinal.dts} DT${planFinal.dts > 1 ? 's' : ''} - Ciclo ${cicloSeleccionado.toUpperCase()}) por un monto de $${montoFinal} USD con referencia final ...${refVal} ha sido reportado exitosamente. En breve el Administrador verificará tu transacción y activará tu membresía. ¿Deseas notificarlo por WhatsApp ahora?`,
+            () => {
+              const msg = encodeURIComponent(`Hola, acabo de reportar mi pago en 11FUT MANAGER (${payloadPago.metodo}, Monto: ${payloadPago.monto}, Plan: ${planFinal.nombre} ${cicloSeleccionado.toUpperCase()}, Ref: ...${refVal}). Mi club es ${perfil.club}.`);
+              window.open(`https://wa.me/584141401560?text=${msg}`, '_blank');
+            }
+          );
+
+        } catch (err) {
+          console.error('Error reportando pago:', err);
+          mostrarNotificacionApp('Error', 'No se pudo enviar el reporte de pago: ' + err.message, false);
+          if (btnSubmit) {
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = `🚀 ENVIAR REPORTE DE PAGO ($${precioPlan} USD)`;
+          }
+        }
+      });
     }
-    const comPct = currentPaymentConfig.paypal?.comisionPorcentaje || 5.4;
-    const comFija = currentPaymentConfig.paypal?.comisionFija || 0.30;
-    const bruto = (net + comFija) / (1 - comPct / 100);
-    calcInfo.innerHTML = `💡 Para recibir <b>$${net.toFixed(2)} netos</b>, debes transferir <b>$${bruto.toFixed(2)} USD</b> brutos por PayPal.`;
-  };
+
+    window._calcularComisionPayPal = (montoNeto) => {
+      const net = parseFloat(montoNeto) || 0;
+      const calcInfo = document.getElementById('rep-paypal-calc-info');
+      if (!calcInfo) return;
+      if (net <= 0) {
+        calcInfo.textContent = '';
+        return;
+      }
+      const comPct = currentPaymentConfig.paypal?.comisionPorcentaje || 5.4;
+      const comFija = currentPaymentConfig.paypal?.comisionFija || 0.30;
+      const bruto = (net + comFija) / (1 - comPct / 100);
+      calcInfo.innerHTML = `💡 Para recibir <b>$${net.toFixed(2)} netos</b>, debes transferir <b>$${bruto.toFixed(2)} USD</b> brutos por PayPal.`;
+    };
 
     renderFormularioPago();
   } catch (err) {
@@ -2619,7 +2909,7 @@ window._insertarTagConvocatoria = (tag) => {
   txtArea.focus();
   try {
     txtArea.setSelectionRange(nextPos, nextPos);
-  } catch (e) {}
+  } catch (e) { }
 
   actualizarPreviewConvocatoriaConfig();
 };
@@ -2684,7 +2974,7 @@ window._subirFotoPerfilIndividual = async (profId, inputEl) => {
       if (cloudUrl && cloudUrl.startsWith('http')) {
         finalUrl = cloudUrl;
       }
-    } catch (errCloud) {}
+    } catch (errCloud) { }
 
     if (finalUrl) {
       prof.avatarPersonalizado = true;
@@ -2732,3 +3022,5 @@ window._usarLogoClubEnPerfil = async (profId) => {
   await guardarFirebase();
   mostrarToastRapido('Logo del Club Aplicado', `🏅 ${prof.nombre || 'El perfil'} ahora utiliza siempre el logo predeterminado del club.`);
 };
+
+window._cerrarSesionCompleta = cerrarSesion;

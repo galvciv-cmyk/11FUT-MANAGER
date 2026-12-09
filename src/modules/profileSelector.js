@@ -7,7 +7,7 @@ let currentPinEntered = "";
 
 export function renderProfileSelector(onProfileSelected, forceShow = false) {
   let modalOverlay = document.getElementById('profile-selector-overlay');
-  
+
   if (!modalOverlay) {
     modalOverlay = document.createElement('div');
     modalOverlay.id = 'profile-selector-overlay';

@@ -88,6 +88,34 @@
     html.is-public-mode #public-profile-screen {
       display: block !important;
     }
+    /* Regla de aislamiento estricto para Súper Admin: SOLO se visualiza el Backoffice SaaS (#s8) */
+    html.is-superadmin-mode #login-screen,
+    html.is-superadmin-mode #main-app,
+    html.is-superadmin-mode #s1,
+    html.is-superadmin-mode #s2,
+    html.is-superadmin-mode #s3,
+    html.is-superadmin-mode #s4,
+    html.is-superadmin-mode #s5,
+    html.is-superadmin-mode #s6,
+    html.is-superadmin-mode #s7,
+    html.is-superadmin-mode #public-profile-screen,
+    html.is-superadmin-mode #modal-onboarding-wizard,
+    html.is-superadmin-mode #profile-selector-overlay,
+    html.is-superadmin-mode #profile-selector-screen,
+    html.is-superadmin-mode #config-modal,
+    html.is-superadmin-mode #email-verification-screen,
+    html.is-superadmin-mode #pending-approval-screen,
+    html.is-superadmin-mode #account-cancelled-screen,
+    html.is-superadmin-mode #btn-whatsapp-float,
+    html.is-superadmin-mode #ios-pwa-install-banner {
+      display: none !important;
+    }
+    html.is-superadmin-mode #s8 {
+      display: block !important;
+    }
+    html.is-superadmin-mode #app-bg {
+      background-image: none !important;
+    }
   </style>
 </head>
 
@@ -1869,11 +1897,14 @@
           <div class="card" style="margin:0;padding:16px;background:#141414;border:1px solid #282828;">
             <div style="font-size:12px;color:var(--oro);font-weight:800;margin-bottom:6px;">🎽 UNIFORMES Y KITS
               OFICIALES DEL CLUB</div>
-            <div style="font-size:11px;color:#aaa;margin-bottom:12px;">Selecciona un uniforme prediseñado o sube las
-              camisetas personalizadas de tu club:</div>
+            <div style="font-size:11px;color:#aaa;margin-bottom:12px;">Diseña el uniforme de tu equipo eligiendo diseño y colores, elige un kit clásico o sube tus camisetas PNG:</div>
 
-            <!-- GALERÍA DE KITS PREDETERMINADOS -->
-            <div id="wiz-kit-gallery" style="display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:14px;"></div>
+            <!-- DISEÑADOR INTERACTIVO 3D EN PROCESO DE REGISTRO -->
+            <div id="wiz-kit-designer" style="margin-bottom:14px;"></div>
+
+            <!-- GALERÍA DE KITS CLÁSICOS -->
+            <div style="font-size:11px;color:var(--oro);font-weight:700;margin-bottom:6px;">🏟️ Kits Clásicos de Galería:</div>
+            <div id="wiz-kit-gallery" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;"></div>
 
             <!-- BOTONES Y ZONA PARA AGREGAR KITS PROPIOS -->
             <div style="padding:14px;background:#080808;border:1px dashed var(--oro);border-radius:10px;">
@@ -2136,7 +2167,10 @@
             </button>
             <div class="cfg-accordion-content" id="cfg-sec-kits" style="display:none;padding-top:8px;">
               <div class="card" style="margin:0;">
-                <div style="font-size:11px;color:#aaa;margin-bottom:8px;">Galería de Kits Oficiales Prediseñados:</div>
+                <!-- DISEÑADOR INTERACTIVO DE UNIFORMES 3D (6 DISEÑOS + COLORES + PRESETS) -->
+                <div id="cfg-kit-designer-A" style="margin-bottom:14px;"></div>
+
+                <div style="font-size:11px;color:var(--oro);font-weight:700;margin-bottom:8px;border-top:1px solid #222;padding-top:12px;">🏟️ Kits Oficiales Clásicos de Galería:</div>
                 <div id="cfg-kit-gallery-A"
                   style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;"></div>
 

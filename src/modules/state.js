@@ -58,7 +58,20 @@ export const DEFAULT_PERFIL = {
   ],
   esquemasCustom: [],
   rivales: [],
-  plantillaConvocatoria: DEFAULT_PLANTILLA_CONVOCATORIA
+  plantillaConvocatoria: DEFAULT_PLANTILLA_CONVOCATORIA,
+  kitDesign: {
+    activo: false,
+    diseno: 'liso',
+    color1: '#dc2626',
+    color2: '#ffffff',
+    porDiseno: 'liso',
+    porColor1: '#15803d',
+    porColor2: '#ffffff',
+    visitaDiseno: 'liso',
+    visitaColor1: '#facc15',
+    visitaColor2: '#111827',
+    chalecoColor: 'auto'
+  }
 };
 
 export const DIAS_PRUEBA_DEFECTO = 3;

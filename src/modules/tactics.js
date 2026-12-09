@@ -1,4 +1,5 @@
 import { perfil, plantel, KITS, autoSaveLocal, categoriasData } from "./state.js";
+import { generarCamisetaSVG, generarChalecoOverlaySVG } from "./kitDesigner.js";
 import { guardarFirebase } from "../services/firebase.js";
 import { mostrarNotificacionApp, mostrarConfirmacionApp } from "./config.js";
 
@@ -413,11 +414,11 @@ export function getImg(eq, tipo) {
   if (tipo === 'por_visita' || tipo === 'portero_visita' || tipo === 'por_rival' || tipo === 'portero_rival') {
     if (custom.portero_visita) return custom.portero_visita;
   }
-  if (tipo === 'por' || tipo === 'por_local' || tipo === 'portero_local') {
-    if (custom.portero_local) return custom.portero_local;
+  if (tipo === 'por' || tipo === 'por_local' || tipo === 'portero_local' || tipo === 'por_sup') {
+    if (custom.portero_local && tipo !== 'por_sup') return custom.portero_local;
   }
   if (tipo === 'sup') {
-    if (custom.sup_local || custom.local) return custom.sup_local || custom.local;
+    if (custom.sup_local) return custom.sup_local;
   }
   if (tipo === 'ct') {
     if (custom.ct) return custom.ct;
@@ -425,6 +426,63 @@ export function getImg(eq, tipo) {
   if (tipo === 'local' || tipo === 'titular' || tipo === 'campo') {
     if (custom.local) return custom.local;
   }
+
+  // 2. Diseñador Vectorial 3D del Club (6 diseños + colores + chaleco en banquillo)
+  const kd = perfil.kitDesign;
+  if (kd && kd.activo) {
+    const colorBib = kd.chalecoColor || 'auto';
+    if (tipo === 'por_visita' || tipo === 'portero_visita' || tipo === 'por_rival' || tipo === 'portero_rival') {
+      return generarCamisetaSVG({ diseno: 'liso', color1: '#f97316', color2: '#111827' });
+    }
+    if (tipo === 'visita' || tipo === 'visitante' || tipo === 'rival') {
+      return generarCamisetaSVG({
+        diseno: kd.visitaDiseno || 'liso',
+        color1: kd.visitaColor1 || '#facc15',
+        color2: kd.visitaColor2 || '#111827'
+      });
+    }
+    if (tipo === 'por_sup') {
+      if (custom.portero_local) return custom.portero_local;
+      return generarCamisetaSVG({
+        diseno: kd.porDiseno || 'liso',
+        color1: kd.porColor1 || '#15803d',
+        color2: kd.porColor2 || '#ffffff',
+        conChaleco: true,
+        colorChaleco: colorBib
+      });
+    }
+    if (tipo === 'por' || tipo === 'por_local' || tipo === 'portero_local') {
+      if (custom.portero_local) return custom.portero_local;
+      return generarCamisetaSVG({
+        diseno: kd.porDiseno || 'liso',
+        color1: kd.porColor1 || '#15803d',
+        color2: kd.porColor2 || '#ffffff'
+      });
+    }
+    if (tipo === 'sup') {
+      if (custom.local) return custom.local;
+      return generarCamisetaSVG({
+        diseno: kd.diseno || 'liso',
+        color1: kd.color1 || '#dc2626',
+        color2: kd.color2 || '#ffffff',
+        conChaleco: true,
+        colorChaleco: colorBib
+      });
+    }
+    if (tipo === 'ct') {
+      const kitIdCt = perfil.kitA || 'predeterminado';
+      const kitObjCt = (KITS && KITS.length) ? (KITS.find(k => k.id === kitIdCt) || KITS[0]) : null;
+      return (kitObjCt && kitObjCt.ct) || 'https://res.cloudinary.com/djhpfdklk/image/upload/v1778985193/cuerpo_tecnico_ysxrjt.png';
+    }
+    return generarCamisetaSVG({
+      diseno: kd.diseno || 'liso',
+      color1: kd.color1 || '#dc2626',
+      color2: kd.color2 || '#ffffff'
+    });
+  }
+
+  if (tipo === 'sup' && custom.local) return custom.local;
+  if (tipo === 'por_sup' && custom.portero_local) return custom.portero_local;
 
   const kitId = perfil.kitA || 'predeterminado';
   const kitObj = (KITS && KITS.length) ? (KITS.find(k => k.id === kitId) || KITS[0]) : null;
@@ -435,10 +493,53 @@ export function getImg(eq, tipo) {
     return (kitObj && (kitObj.visita || kitObj.visitante)) ? (kitObj.visita || kitObj.visitante) : YELLOW_KIT_SVG;
   }
   if (!kitObj) return DEFAULT_RED_KIT_SVG;
-  if (tipo === 'por' || tipo === 'por_local' || tipo === 'portero_local') return kitObj.portero_local || kitObj.local || DEFAULT_RED_KIT_SVG;
+  if (tipo === 'por' || tipo === 'por_local' || tipo === 'portero_local' || tipo === 'por_sup') {
+    return kitObj.portero_local || kitObj.local || DEFAULT_RED_KIT_SVG;
+  }
   if (tipo === 'sup') return kitObj.sup_local || kitObj.local || DEFAULT_RED_KIT_SVG;
   if (tipo === 'ct')  return kitObj.ct || 'https://res.cloudinary.com/djhpfdklk/image/upload/v1778985193/cuerpo_tecnico_ysxrjt.png';
   return kitObj.local || DEFAULT_RED_KIT_SVG;
+}
+
+/**
+ * Renderiza la camiseta de un suplente en el banquillo:
+ * - Si el jugador pertenece a plantel.por (Portero Suplente): viste uniforme de Portero + Chaleco.
+ * - Si es Jugador de Campo Suplente: viste uniforme de Jugador + Chaleco.
+ * - Funciona tanto con el Diseñador Vectorial 3D como con PNGs subidos o kits clásicos de galería.
+ */
+export function renderCamisetaBanquilloHTML(eq, nombreJugador = '', imgStyle = '') {
+  const cleanName = (nombreJugador || '').trim();
+  const esPorteroSup = Boolean(cleanName && !cleanName.startsWith('SUP ') && Array.isArray(plantel.por) && plantel.por.includes(cleanName));
+  const custom = perfil.customKits || {};
+  const kd = perfil.kitDesign || {};
+  const colorBib = kd.chalecoColor || 'auto';
+
+  if (esPorteroSup) {
+    // Si usa el diseñador vectorial y NO tiene un PNG propio de portero, el SVG de 'por_sup' ya trae uniforme de portero + chaleco integrado
+    if (kd.activo && !custom.portero_local) {
+      return `<img src="${getImg(eq, 'por_sup')}" alt="Portero Suplente" ${imgStyle ? `style="${imgStyle}"` : ''}>`;
+    }
+    // Si usa PNG de galería o PNG propio de portero, superponemos el chaleco sin mangas sobre el uniforme de portero
+    const basePor = custom.portero_local || getImg(eq, 'por');
+    const bibOverlay = generarChalecoOverlaySVG(kd.porColor1 || '#15803d', colorBib);
+    return `
+      <img src="${basePor}" alt="Portero Suplente" ${imgStyle ? `style="${imgStyle}"` : ''}>
+      <img src="${bibOverlay}" alt="Chaleco" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:3;">
+    `;
+  }
+
+  // Jugador de campo suplente
+  if (custom.sup_local) {
+    return `<img src="${custom.sup_local}" alt="Suplente" ${imgStyle ? `style="${imgStyle}"` : ''}>`;
+  }
+  if (custom.local) {
+    const bibOverlay = generarChalecoOverlaySVG(kd.color1 || '#dc2626', colorBib);
+    return `
+      <img src="${custom.local}" alt="Suplente" ${imgStyle ? `style="${imgStyle}"` : ''}>
+      <img src="${bibOverlay}" alt="Chaleco" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:3;">
+    `;
+  }
+  return `<img src="${getImg(eq, 'sup')}" alt="Suplente" ${imgStyle ? `style="${imgStyle}"` : ''}>`;
 }
 
 export let vistaCanchaActiva = { A: 'completa' };
@@ -1682,7 +1783,7 @@ function renderSuplentes(eq) {
         <div class="dugout-seat-wrapper">
           ${STADIUM_SEAT_SVG}
           <div class="token-camisa" style="width:48px;height:48px;z-index:2;position:relative;margin-top:2px;">
-            <img src="${getImg(eq, 'sup')}">
+            ${renderCamisetaBanquilloHTML(eq, suplentes[i])}
           </div>
         </div>
         <div class="nombre-label" style="font-size:11px;z-index:2;margin-top:0;font-weight:900;">${nombre}</div>
@@ -2038,7 +2139,9 @@ function crearBanquilloExportElement(eq, minHeightPx) {
         <div style="font-size: 10px; font-weight: 900; color: #d4af37; margin-bottom: 1px;">#${i + 1}</div>
         <div style="width: 40px; height: 40px; position: relative; display: flex; align-items: center; justify-content: center;">
           <div style="position: absolute; inset: 0; width: 40px; height: 40px; opacity: 0.85;">${STADIUM_SEAT_SVG}</div>
-          <img src="${getImg(eq, 'sup')}" style="width: 32px; height: 32px; object-fit: contain; z-index: 2; position: relative; margin-top: 2px;">
+          <div style="width: 32px; height: 32px; position: relative; z-index: 2; margin-top: 2px; display: flex; align-items: center; justify-content: center;">
+            ${renderCamisetaBanquilloHTML(eq, suplentes[i], 'width: 32px; height: 32px; object-fit: contain;')}
+          </div>
         </div>
         <div style="font-size: 10.5px; font-weight: 900; color: ${tieneJugador ? '#ffffff' : '#94a3b8'}; margin-top: 3px; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
           ${nombre}

@@ -452,6 +452,29 @@ const TAB_LABELS = {
 // ══════════════════════════════════════════
 // TAB SWITCHING Y NAVEGACIÓN POR URL
 // ══════════════════════════════════════════
+export function activarVistaExclusivaSuperAdmin(updateHash = true) {
+  document.documentElement.classList.add('is-superadmin-mode');
+  _ocultarTodasLasPantallas();
+
+  const mainApp = document.getElementById('main-app');
+  if (mainApp) mainApp.style.display = 'none';
+
+  document.querySelectorAll('.seccion').forEach((s) => {
+    const isS8 = s.id === 's8';
+    s.classList.toggle('active', isS8);
+    s.style.display = isS8 ? 'block' : 'none';
+  });
+
+  const masterProf = { id: 'admin', rol: 'ADMIN', nombre: 'Súper Admin Master' };
+  setCurrentProfile(masterProf);
+
+  if (updateHash) {
+    window.location.hash = 'superadmin';
+  }
+
+  renderSuperAdminDashboard();
+}
+
 export function switchTab(n, updateHash = true) {
   // Protección de seguridad por rol: Bloquear acceso a Tab 7 y Tab 8 por Hash si no tiene permisos
   const isMaster = isSuperAdmin();
@@ -466,8 +489,16 @@ export function switchTab(n, updateHash = true) {
   const dtActivos = (perfil.profiles || []).filter(p => p.rol === 'DT').length;
 
   if (isMaster) {
-    n = 8;
-  } else if (n === 8) {
+    document.documentElement.classList.add('is-superadmin-mode');
+    const mainApp = document.getElementById('main-app');
+    if (mainApp) mainApp.style.display = 'none';
+    const s8 = document.getElementById('s8');
+    if (s8) s8.style.display = 'block';
+    return;
+  }
+  document.documentElement.classList.remove('is-superadmin-mode');
+  document.documentElement.classList.remove('is-superadmin-mode');
+  if (n === 8) {
     n = esAdminRol ? 7 : 1;
   } else if (n === 7 && !esAdminRol) {
     n = 1;
@@ -1078,20 +1109,9 @@ async function login() {
     document.getElementById('main-app').style.display = 'none';
     aplicarPerfil();
 
-    // SÚPER ADMIN: Desacoplado 100% de clubes — acceso directo e inmediato al Backoffice
+    // SÚPER ADMIN: Aislamiento 100% exclusivo — únicamente se muestra el Panel Súper Admin (#s8)
     if (isMaster) {
-      _ocultarTodasLasPantallas();
-      const loginSc = document.getElementById('login-screen');
-      if (loginSc) loginSc.style.display = 'none';
-      const mainApp = document.getElementById('main-app');
-      if (mainApp) mainApp.style.display = 'block';
-
-      const masterProf = { id: 'admin', rol: 'ADMIN', nombre: 'Súper Admin Master' };
-      setCurrentProfile(masterProf);
-      localStorage.setItem('11fut_active_profile_id', 'admin');
-
-      switchTab(8, true);
-      actualizarVisibilidadPestanasRol();
+      activarVistaExclusivaSuperAdmin(true);
       return;
     }
 
@@ -1404,14 +1424,7 @@ export async function ejecutarLoginBiometrico() {
       document.getElementById('main-app').style.display = 'none';
       aplicarPerfil();
       if (isSuperAdmin()) {
-        _ocultarTodasLasPantallas();
-        const mainApp = document.getElementById('main-app');
-        if (mainApp) mainApp.style.display = 'block';
-        const masterProf = { id: 'admin', rol: 'ADMIN', nombre: 'Súper Admin Master' };
-        setCurrentProfile(masterProf);
-        localStorage.setItem('11fut_active_profile_id', 'admin');
-        switchTab(8, true);
-        actualizarVisibilidadPestanasRol();
+        activarVistaExclusivaSuperAdmin(true);
       } else {
         // 0. Si la cuenta fue cancelada o suspendida por la administración
         if (perfil.estadoCuenta === 'CANCELADA' || perfil.estadoCuenta === 'CANCELADO' || perfil.cancelada) {
@@ -1683,23 +1696,10 @@ async function initApp() {
   const isMasterLocal = isSuperAdmin();
 
   if (isMasterLocal) {
+    activarVistaExclusivaSuperAdmin(false);
+  } else if (localEmail && localEmail.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
+    // Esperar confirmación criptográfica de Firebase Auth sin mostrar interfaz de club
     _ocultarTodasLasPantallas();
-    const loginSc = document.getElementById('login-screen');
-    if (loginSc) loginSc.style.display = 'none';
-    const profScreen = document.getElementById('profile-selector-overlay') || document.getElementById('profile-selector-screen');
-    if (profScreen) profScreen.style.display = 'none';
-    const wizModal = document.getElementById('modal-onboarding-wizard');
-    if (wizModal) wizModal.style.display = 'none';
-
-    const mainApp = document.getElementById('main-app');
-    if (mainApp) mainApp.style.display = 'block';
-
-    const masterProf = { id: 'admin', rol: 'ADMIN', nombre: 'Súper Admin Master' };
-    setCurrentProfile(masterProf);
-    localStorage.setItem('11fut_active_profile_id', 'admin');
-
-    switchTab(8, false);
-    actualizarVisibilidadPestanasRol();
   } else if (window.location.hash === '#verificar-email' && localEmail) {
     _ocultarTodasLasPantallas();
     mostrarPantallaVerificacionEmail({ email: localEmail });
@@ -1763,29 +1763,10 @@ async function initApp() {
       await limpiarDocumentosObsoletosFirebase();
 
       if (isMaster) {
-        _ocultarTodasLasPantallas();
-        const emailVerifScreen = document.getElementById('email-verification-screen');
-        if (emailVerifScreen) emailVerifScreen.style.display = 'none';
-        const pendingScreen = document.getElementById('pending-approval-screen');
-        if (pendingScreen) pendingScreen.style.display = 'none';
-        const loginSc = document.getElementById('login-screen');
-        if (loginSc) loginSc.style.display = 'none';
-        const profScreen = document.getElementById('profile-selector-overlay') || document.getElementById('profile-selector-screen');
-        if (profScreen) profScreen.style.display = 'none';
-        const wizModal = document.getElementById('modal-onboarding-wizard');
-        if (wizModal) wizModal.style.display = 'none';
-
-        const mainApp = document.getElementById('main-app');
-        if (mainApp) mainApp.style.display = 'block';
-
-        const masterProf = { id: 'admin', rol: 'ADMIN', nombre: 'Súper Admin Master' };
-        setCurrentProfile(masterProf);
-        localStorage.setItem('11fut_active_profile_id', 'admin');
-
-        switchTab(8, true);
-        actualizarVisibilidadPestanasRol();
+        activarVistaExclusivaSuperAdmin(true);
         return;
       }
+      document.documentElement.classList.remove('is-superadmin-mode');
 
       // 1. PRIMER FILTRO DE SEGURIDAD: El correo DEBE estar verificado (en local se auto-aprueba)
       const isLocal = esEntornoLocal();
@@ -1958,6 +1939,9 @@ async function initApp() {
       if (isPublic) {
         return;
       }
+      document.documentElement.classList.remove('is-superadmin-mode');
+      const s8El = document.getElementById('s8');
+      if (s8El) s8El.style.display = 'none';
       localStorage.removeItem('11fut_active_profile_id');
       const wiz = document.getElementById('modal-onboarding-wizard');
       if (wiz) wiz.style.display = 'none';

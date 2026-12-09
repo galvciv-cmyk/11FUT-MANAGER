@@ -146,8 +146,8 @@ export function renderFichaJugadorContent(nombre) {
 
       const isVic = (typeof h.gf === 'number' && typeof h.gc === 'number') ? (h.gf > h.gc) : (h.res === 'W' || h.res === 'V' || h.res === 'G');
       const isDer = (typeof h.gf === 'number' && typeof h.gc === 'number') ? (h.gf < h.gc) : (h.res === 'L' || h.res === 'P');
-      const resBadgeClass = isVic 
-        ? 'background:rgba(16,185,129,0.2);color:#34d399;border:1px solid #10b981;' 
+      const resBadgeClass = isVic
+        ? 'background:rgba(16,185,129,0.2);color:#34d399;border:1px solid #10b981;'
         : (isDer ? 'background:rgba(239,68,68,0.2);color:#f87171;border:1px solid #ef4444;' : 'background:rgba(234,179,8,0.2);color:#facc15;border:1px solid #eab308;');
       const resLetra = isVic ? 'VICTORIA' : (isDer ? 'DERROTA' : 'EMPATE');
 
@@ -184,9 +184,9 @@ export function renderFichaJugadorContent(nombre) {
           <div style="position:relative;flex-shrink:0;">
             <div style="width:76px;height:76px;border-radius:50%;background:rgba(212,175,55,0.08);border:2.5px solid var(--oro);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 16px rgba(212,175,55,0.35);">
               ${fotoUrl
-                ? `<img src="${fotoUrl}" alt="${nombre}" style="width:100%;height:100%;object-fit:cover;">`
-                : `<img src="${kitImg}" alt="Uniforme" style="height:56px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.8));">`
-              }
+      ? `<img src="${fotoUrl}" alt="${nombre}" style="width:100%;height:100%;object-fit:cover;">`
+      : `<img src="${kitImg}" alt="Uniforme" style="height:56px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.8));">`
+    }
             </div>
             ${!isPublicViewActive ? `
               <button type="button" onclick="document.getElementById('ficha-file-foto').click()" title="Subir foto del jugador" style="position:absolute;bottom:-2px;right:-2px;width:26px;height:26px;border-radius:50%;background:#1e293b;border:1.5px solid var(--oro);color:var(--oro);display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.6);">
