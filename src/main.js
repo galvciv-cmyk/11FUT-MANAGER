@@ -1,5 +1,5 @@
 import "./styles/main.css";
-import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData } from "./modules/state.js";
+import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, isPublicViewActive, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData } from "./modules/state.js";
 
 import { auth, hashPin, cargarFirebase, guardarFirebase, cargarFirebasePublico, limpiarDocumentosObsoletosFirebase, db, useEmulator } from "./services/firebase.js";
 import { setDoc, doc, onSnapshot } from "firebase/firestore";
@@ -19,7 +19,7 @@ import { renderSuperAdminDashboard, renderMarquesinasDinamicas } from "./modules
 import { currentProfile, setCurrentProfile, getCurrentProfile, esAdminOEntrenadorUnico } from "./modules/state.js";
 import { initEntrenamientosUI, renderBibliotecaEjercicios, renderPlannerUI, renderAsistenciaUI, renderLesionesUI } from "./modules/training.js";
 import { subirImagenCloudinary } from "./services/cloudinary.js";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, sendEmailVerification, applyActionCode } from "firebase/auth";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, sendEmailVerification, applyActionCode, signOut } from "firebase/auth";
 import { registerBiometric, loginBiometric, isBiometricSupported } from "./modules/biometric.js";
 import { generarFechaVencimientoPrueba } from "./modules/state.js";
 import { checkRateLimit, resetRateLimit } from "./utils/rateLimiter.js";
@@ -497,7 +497,6 @@ export function switchTab(n, updateHash = true) {
     return;
   }
   document.documentElement.classList.remove('is-superadmin-mode');
-  document.documentElement.classList.remove('is-superadmin-mode');
   if (n === 8) {
     n = esAdminRol ? 7 : 1;
   } else if (n === 7 && !esAdminRol) {
@@ -891,6 +890,10 @@ function renderTacticaPublico() {
   }
 
   if (badgeEsquema) badgeEsquema.textContent = nombreEsquema;
+  const titulares = Array.isArray(activePlantel.tit_A) ? activePlantel.tit_A : [];
+  const suplentes = Array.isArray(activePlantel.sup_A) ? activePlantel.sup_A : [];
+  const dorsales = activePlantel.dorsales || {};
+  const capitan = (Array.isArray(activePlantel.capitanes) && activePlantel.capitanes[0]) || '';
 
   let tokensHTML = '';
   posicionesCoords.forEach((p, idx) => {
@@ -1698,7 +1701,8 @@ async function initApp() {
   if (isMasterLocal) {
     activarVistaExclusivaSuperAdmin(false);
   } else if (localEmail && localEmail.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
-    // Esperar confirmación criptográfica de Firebase Auth sin mostrar interfaz de club
+    // Esperar confirmación criptográfica de Firebase Auth sin mostrar interfaz de club ni botones flotantes
+    document.documentElement.classList.add('is-superadmin-mode');
     _ocultarTodasLasPantallas();
   } else if (window.location.hash === '#verificar-email' && localEmail) {
     _ocultarTodasLasPantallas();
@@ -1751,7 +1755,7 @@ async function initApp() {
       return;
     }
     const modalReg = document.getElementById('modal-register');
-    if (modalReg && modalReg.style.display !== 'none') {
+    if (modalReg && (modalReg.style.display === 'flex' || modalReg.style.display === 'block')) {
       return;
     }
 
