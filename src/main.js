@@ -20,7 +20,7 @@ import { currentProfile, setCurrentProfile, getCurrentProfile, esAdminOEntrenado
 import { initEntrenamientosUI, renderBibliotecaEjercicios, renderPlannerUI, renderAsistenciaUI, renderLesionesUI } from "./modules/training.js";
 import { subirImagenCloudinary } from "./services/cloudinary.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, sendEmailVerification, applyActionCode, signOut } from "firebase/auth";
-import { registerBiometric, loginBiometric, isBiometricSupported } from "./modules/biometric.js";
+import { registerBiometric, loginBiometric, isBiometricSupported, hasBiometricRegistered, getBiometricLinkedAccount, unlinkBiometric, clearLocalStoragePreservingBiometric } from "./modules/biometric.js";
 import { generarFechaVencimientoPrueba } from "./modules/state.js";
 import { checkRateLimit, resetRateLimit } from "./utils/rateLimiter.js";
 import { abrirFichaJugador, cerrarFichaJugador } from "./modules/playerCard.js";
@@ -227,7 +227,7 @@ export function mostrarPantallaVerificacionEmail(user) {
     try {
       if (auth) await signOut(auth);
     } catch (e) { }
-    localStorage.clear();
+    clearLocalStoragePreservingBiometric();
     sessionStorage.clear();
     window.location.hash = '';
     const loginSc = document.getElementById('login-screen');
@@ -341,7 +341,7 @@ export function mostrarPantallaEsperaAprobacion() {
     try {
       if (auth) await signOut(auth);
     } catch (e) { }
-    localStorage.clear();
+    clearLocalStoragePreservingBiometric();
     sessionStorage.clear();
     window.location.hash = '';
     const loginSc = document.getElementById('login-screen');
@@ -395,7 +395,7 @@ export function mostrarPantallaCuentaCancelada() {
       try {
         if (auth) await signOut(auth);
       } catch (e) { }
-      localStorage.clear();
+      clearLocalStoragePreservingBiometric();
       sessionStorage.clear();
       window.location.hash = '';
       window.location.href = window.location.origin + window.location.pathname;
@@ -1079,6 +1079,7 @@ async function login() {
     setUserEmail(user.email);
     const hashed = await hashPin(pinInput + user.email);
     setPinHash(hashed);
+    _transientBioCreds = { uid: user.uid, email: user.email, secret: pinInput };
 
     // Éxito: Resetear contador de intentos fallidos
     resetRateLimit(rateLimitKey);
@@ -1115,6 +1116,7 @@ async function login() {
     // SÚPER ADMIN: Aislamiento 100% exclusivo — únicamente se muestra el Panel Súper Admin (#s8)
     if (isMaster) {
       activarVistaExclusivaSuperAdmin(true);
+      verificarPromptBiometria(user.uid);
       return;
     }
 
@@ -1139,6 +1141,7 @@ async function login() {
     }
 
     renderProfileSelector(handleProfileSelected);
+    verificarPromptBiometria(user.uid);
   } catch (e) {
     console.error('Error de inicio de sesión:', e);
     const isEmulatorActive = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
@@ -1410,72 +1413,195 @@ export function toggleTheme() {
   aplicarTema(newTheme);
 }
 
-export async function ejecutarLoginBiometrico() {
-  const statusEl = document.getElementById('login-status');
+let _transientBioCreds = null;
+if (typeof window !== 'undefined') {
+  window._getTransientBioCreds = () => _transientBioCreds;
+}
+
+export function actualizarIndicadorBiometriaLogin() {
+  const btnBio = document.getElementById('btn-bio-login');
+  const hintBio = document.getElementById('login-bio-hint');
+  if (!btnBio) return;
+
   if (!isBiometricSupported()) {
-    if (statusEl) statusEl.textContent = 'Este dispositivo no soporta biometría';
+    btnBio.classList.remove('bio-linked');
+    if (hintBio) hintBio.style.display = 'none';
     return;
   }
-  if (statusEl) statusEl.textContent = 'Verificando biometría...';
-  try {
-    const uid = auth.currentUser ? auth.currentUser.uid : null;
-    const success = await loginBiometric(uid);
-    if (success) {
-      if (statusEl) statusEl.textContent = 'Autenticación biométrica exitosa';
-      await cargarFirebase();
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('main-app').style.display = 'none';
-      aplicarPerfil();
-      if (isSuperAdmin()) {
-        activarVistaExclusivaSuperAdmin(true);
-      } else {
-        // 0. Si la cuenta fue cancelada o suspendida por la administración
-        if (perfil.estadoCuenta === 'CANCELADA' || perfil.estadoCuenta === 'CANCELADO' || perfil.cancelada) {
-          mostrarPantallaCuentaCancelada();
-          return;
-        }
 
-        // 1. Si aún no ha completado el Wizard de configuración de su Club
-        if (!perfil.wizardCompletado) {
-          const profScreen = document.getElementById('profile-selector-overlay') || document.getElementById('profile-selector-screen');
-          if (profScreen) profScreen.style.display = 'none';
-          abrirOnboardingWizard(true);
-          return;
-        }
+  const linked = getBiometricLinkedAccount();
+  if (linked) {
+    btnBio.classList.add('bio-linked');
+    btnBio.title = `Iniciar sesión con Huella / Face ID${linked.email ? ' (' + linked.email + ')' : ''}`;
+    if (hintBio) {
+      hintBio.textContent = `🫆 Huella / Face ID vinculada${linked.email ? ' (' + linked.email + ')' : ''}`;
+      hintBio.style.display = 'block';
+    }
+  } else {
+    btnBio.classList.remove('bio-linked');
+    btnBio.title = 'Iniciar sesión con Huella o Face ID';
+    if (hintBio) hintBio.style.display = 'none';
+  }
+}
+if (typeof window !== 'undefined') {
+  window._actualizarIndicadorBiometriaLogin = actualizarIndicadorBiometriaLogin;
+}
 
-        // 2. Si ya configuró su Club pero su cuenta está pendiente o en revisión de aprobación por SuperAdmin
-        if (perfil.estadoCuenta === 'PENDIENTE' || perfil.estadoCuenta === 'EN_REVISION') {
-          mostrarPantallaEsperaAprobacion();
-          return;
-        }
+export async function ejecutarLoginBiometrico() {
+  const statusEl = document.getElementById('login-status');
+  const errEl = document.getElementById('login-input-error');
+  if (errEl) {
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+  }
 
-        renderProfileSelector(handleProfileSelected);
+  if (!isBiometricSupported()) {
+    if (statusEl) statusEl.textContent = 'Este dispositivo o navegador no soporta biometría (WebAuthn)';
+    return;
+  }
+
+  // Si aún no hay huella vinculada en el dispositivo, permitir vincular al instante si escribió correo y contraseña, o guiar al usuario
+  if (!hasBiometricRegistered()) {
+    const emailTyped = document.getElementById('email-input')?.value?.trim() || '';
+    const pinTyped = document.getElementById('pin-input')?.value?.trim() || '';
+    if (emailTyped && pinTyped) {
+      try {
+        if (statusEl) statusEl.textContent = 'Autenticando y vinculando biometría...';
+        const cred = await signInWithEmailAndPassword(auth, emailTyped, pinTyped);
+        const u = cred.user;
+        setUserEmail(u.email);
+        const h = await hashPin(pinTyped + u.email);
+        setPinHash(h);
+        _transientBioCreds = { uid: u.uid, email: u.email, secret: pinTyped };
+        await registerBiometric(u.uid, { email: u.email, secret: pinTyped });
+        actualizarIndicadorBiometriaLogin();
+        mostrarToastRapido('Biometría Vinculada', '✅ Huella / Face ID configurada para futuros inicios de sesión.', true);
+      } catch (linkErr) {
+        if (statusEl) statusEl.textContent = '';
+        if (errEl) {
+          errEl.innerHTML = `⚠️ ${linkErr.code === 'auth/invalid-credential' || linkErr.code === 'auth/wrong-password' ? 'Credenciales incorrectas para vincular biometría.' : (linkErr.message || 'No se pudo vincular la biometría.')}`;
+          errEl.style.display = 'flex';
+        }
+        return;
       }
     } else {
-      if (statusEl) statusEl.textContent = 'No se pudo verificar la biometría';
+      if (statusEl) statusEl.textContent = '';
+      if (errEl) {
+        errEl.innerHTML = '⚠️ Primero inicia sesión con tu correo y contraseña para vincular tu huella o Face ID en este dispositivo.';
+        errEl.style.display = 'flex';
+      }
+      return;
     }
-  } catch (e) {
-    console.error('Error biometric login:', e);
-    if (statusEl) statusEl.textContent = e.message || 'Error en inicio biométrico';
+  } else {
+    if (statusEl) statusEl.textContent = 'Verificando huella / Face ID...';
+    try {
+      const uidActual = auth && auth.currentUser ? auth.currentUser.uid : null;
+      const bioRes = await loginBiometric(uidActual);
+      if (!bioRes || (typeof bioRes === 'object' && !bioRes.success)) {
+        if (statusEl) statusEl.textContent = 'No se pudo verificar la biometría';
+        return;
+      }
+
+      const bioEmail = typeof bioRes === 'object' ? (bioRes.email || '') : '';
+      const bioSecret = typeof bioRes === 'object' ? (bioRes.secret || '') : '';
+
+      if (!auth.currentUser || (bioEmail && (auth.currentUser.email || '').toLowerCase() !== bioEmail.toLowerCase())) {
+        if (bioEmail && bioSecret) {
+          if (statusEl) statusEl.textContent = 'Iniciando sesión segura...';
+          const cred = await signInWithEmailAndPassword(auth, bioEmail, bioSecret);
+          setUserEmail(cred.user.email);
+          const h = await hashPin(bioSecret + cred.user.email);
+          setPinHash(h);
+          _transientBioCreds = { uid: cred.user.uid, email: cred.user.email, secret: bioSecret };
+        } else if (!auth.currentUser) {
+          unlinkBiometric();
+          actualizarIndicadorBiometriaLogin();
+          if (statusEl) statusEl.textContent = '';
+          if (errEl) {
+            errEl.innerHTML = '⚠️ Ingresa una vez con tu correo y contraseña para actualizar tu enlace biométrico de inicio de sesión.';
+            errEl.style.display = 'flex';
+          }
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('Error biometric login:', e);
+      if (statusEl) statusEl.textContent = '';
+      if (e && e.name === 'NotAllowedError') {
+        if (statusEl) statusEl.textContent = 'Verificación biométrica cancelada.';
+      } else if (errEl) {
+        errEl.innerHTML = `⚠️ ${e.message || 'Error en inicio de sesión biométrico'}`;
+        errEl.style.display = 'flex';
+      }
+      return;
+    }
+  }
+
+  try {
+    const activeUser = auth.currentUser;
+    const isMaster = activeUser && activeUser.email && activeUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+
+    if (activeUser && !activeUser.emailVerified && !isMaster && !esEntornoLocal()) {
+      document.getElementById('login-screen').style.display = 'none';
+      mostrarPantallaVerificacionEmail(activeUser);
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = 'Cargando datos...';
+    await cargarFirebase();
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = 'none';
+    aplicarPerfil();
+
+    if (isMaster || isSuperAdmin()) {
+      activarVistaExclusivaSuperAdmin(true);
+      return;
+    }
+
+    if (perfil.estadoCuenta === 'CANCELADA' || perfil.estadoCuenta === 'CANCELADO' || perfil.cancelada) {
+      mostrarPantallaCuentaCancelada();
+      return;
+    }
+
+    if (!perfil.wizardCompletado) {
+      const profScreen = document.getElementById('profile-selector-overlay') || document.getElementById('profile-selector-screen');
+      if (profScreen) profScreen.style.display = 'none';
+      abrirOnboardingWizard(true);
+      return;
+    }
+
+    if (!useEmulator && (perfil.estadoCuenta === 'PENDIENTE' || perfil.estadoCuenta === 'EN_REVISION')) {
+      mostrarPantallaEsperaAprobacion();
+      return;
+    }
+
+    renderProfileSelector(handleProfileSelected);
+  } catch (postErr) {
+    console.error('Error cargando sesión tras biometría:', postErr);
+    if (statusEl) statusEl.textContent = postErr.message || 'Error al cargar la sesión';
   }
 }
 
 export function verificarPromptBiometria(uid) {
   if (!uid || !isBiometricSupported()) return;
-  const hasBio = localStorage.getItem(`11fut_bio_${uid}`);
-  if (!hasBio) {
-    const modalBio = document.getElementById('modal-bio-register');
-    if (modalBio) modalBio.style.display = 'flex';
-  }
+  if (hasBiometricRegistered(uid)) return;
+  if (localStorage.getItem(`11fut_bio_skip_${uid}`) === 'true') return;
+  const modalBio = document.getElementById('modal-bio-register');
+  if (modalBio) modalBio.style.display = 'flex';
 }
 
 export async function ejecutarRegistroBiometria() {
   const modalBio = document.getElementById('modal-bio-register');
-  const uid = auth.currentUser ? auth.currentUser.uid : 'default_user';
+  const user = auth && auth.currentUser ? auth.currentUser : null;
+  const uid = user ? user.uid : (_transientBioCreds?.uid || 'default_user');
+  const creds = _transientBioCreds && _transientBioCreds.secret
+    ? _transientBioCreds
+    : (user && user.email ? { email: user.email, secret: '' } : null);
   try {
-    const ok = await registerBiometric(uid);
+    const ok = await registerBiometric(uid, creds);
     if (ok) {
-      mostrarNotificacionApp('Biometría Registrada', 'Podrás iniciar sesión usando tu huella o Face ID en este dispositivo.', true);
+      actualizarIndicadorBiometriaLogin();
+      mostrarNotificacionApp('Biometría Vinculada', '✅ Podrás iniciar sesión usando tu huella o Face ID desde la pantalla de ingreso.', true);
       if (modalBio) modalBio.style.display = 'none';
     } else {
       mostrarNotificacionApp('Biometría', 'No se pudo completar el registro biométrico.', false);
@@ -1486,6 +1612,10 @@ export async function ejecutarRegistroBiometria() {
 }
 
 export function cerrarModalBiometria() {
+  const uid = (auth && auth.currentUser && auth.currentUser.uid) || _transientBioCreds?.uid || null;
+  if (uid) {
+    localStorage.setItem(`11fut_bio_skip_${uid}`, 'true');
+  }
   const modalBio = document.getElementById('modal-bio-register');
   if (modalBio) modalBio.style.display = 'none';
 }
@@ -1631,9 +1761,7 @@ function handleProfileSelected(prof) {
     }
   }
 
-  if (auth && auth.currentUser) {
-    verificarPromptBiometria(auth.currentUser.uid);
-  }
+  // Biometría desacoplada de perfiles: nunca solicitar biometría al elegir o cambiar de perfil
 }
 
 
@@ -1671,6 +1799,7 @@ async function initApp() {
   autoLoadLocal();
   aplicarPerfil();
   aplicarTema(localStorage.getItem('11fut_theme') || 'dark');
+  actualizarIndicadorBiometriaLogin();
   cargarKits().catch(console.error);
   renderMarquesinasDinamicas().catch(console.error);
 
@@ -1685,7 +1814,7 @@ async function initApp() {
 
 
   if (urlParams.get('logout') === 'true') {
-    localStorage.clear();
+    clearLocalStoragePreservingBiometric();
     sessionStorage.clear();
   }
 

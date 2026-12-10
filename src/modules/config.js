@@ -1,7 +1,8 @@
 import { perfil, setPinHash, setCategoriaActiva, autoSaveLocal, updateStats, updateHistorial, categoriasData, plantel, currentProfile, isSuperAdmin, DEFAULT_PLANTEL, DEFAULT_PERFIL, DEFAULT_PLANTILLA_CONVOCATORIA, aplicarPlantillaConvocatoria, obtenerAvatarPerfil, sincronizarAvataresConLogoClub, esAdminOEntrenadorUnico, TABLA_PLANES_SAAS, TABLA_SAAS_PLANES, obtenerPlanPorDTs, KITS, generarFechaVencimientoPrueba } from "./state.js";
 import { guardarFirebase, hashPin, getPublicId, auth, db } from "../services/firebase.js";
 import { doc, setDoc } from "firebase/firestore";
-import { signOut } from "firebase/auth";
+import { signOut, signInWithEmailAndPassword } from "firebase/auth";
+import { isBiometricSupported, hasBiometricRegistered, getBiometricLinkedAccount, registerBiometric, unlinkBiometric, clearLocalStoragePreservingBiometric, updateBiometricSecretIfLinked } from "./biometric.js";
 import { obtenerConfiguracionPasarelas } from "./superAdmin.js";
 import { subirImagenCloudinary, subirKitCloudinary, resizarImagenPNG, resizarImagen } from "../services/cloudinary.js";
 import { renderStats } from "./stats.js";
@@ -255,6 +256,7 @@ export function abrirConfig() {
     renderEsquemaPredeterminadoUI();
     renderPerfilesPinsUI();
     renderPlantillaConvocatoriaConfigUI();
+    renderBiometricConfigUI();
 
     const imgPrev = document.getElementById('img-prev-cfg-logo');
     const divPrev = document.getElementById('prev-cfg-logo');
@@ -442,7 +444,7 @@ export function renderPerfilesPinsUI() {
   const puedeGestionarPins = esAdmin || maxContratado === 1 || isMaster;
 
   if (!puedeGestionarPins) {
-    const designerHTML = `
+    cont.innerHTML = `
       <div style="font-size:12px;color:#aaa;padding:14px;text-align:center;background:#0d0d0d;border-radius:8px;border:1px dashed #444;">
         🔒 La gestión de PINs y perfiles está reservada para el <strong>Director Deportivo (ADMIN)</strong> del club.
       </div>
@@ -573,7 +575,7 @@ export function renderPerfilesPinsUI() {
         <div style="display:flex;align-items:center;gap:8px;">
           <label style="font-size:11px;color:#aaa;font-weight:700;white-space:nowrap;">PIN (4 dígitos — dejar vacío = sin PIN):</label>
           <div style="position:relative;display:flex;align-items:center;">
-            <input type="password" id="cfg-pin-input-${p.id}" value="${p.pin || ''}" maxlength="4" inputmode="numeric" placeholder="****" style="width:90px;text-align:center;font-size:14px;font-weight:900;letter-spacing:3px;padding:4px 28px 4px 4px;background:#181818;border:1px solid ${pinColor};color:#fff;border-radius:6px;">
+            <input type="tel" id="cfg-pin-input-${p.id}" class="pin-masked-input" data-pin-field="true" value="${p.pin || ''}" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellcheck="false" placeholder="****" style="width:90px;text-align:center;font-size:14px;font-weight:900;letter-spacing:3px;padding:4px 28px 4px 4px;background:#181818;border:1px solid ${pinColor};color:#fff;border-radius:6px;">
             <button type="button" onclick="window._togglePasswordVisibility('cfg-pin-input-${p.id}', this)" class="btn-toggle-eye" title="Mostrar / Ocultar PIN">${SVG_EYE}</button>
           </div>
         </div>
@@ -606,7 +608,7 @@ export function renderPerfilesPinsUI() {
             <div style="display:flex;gap:8px;">
               <input type="text" id="cfg-nueva-cat-perfil" placeholder="Equipos/Categorías (opcional, máx 3, ej: Sub-16 A, Sub-16 B)" style="flex:1;font-size:12px;padding:8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">
               <div style="position:relative;display:flex;align-items:center;">
-                <input type="password" id="cfg-nuevo-pin-perfil" placeholder="PIN (4 dig)" maxlength="4" inputmode="numeric" style="width:110px;text-align:center;font-size:12px;padding:8px 28px 8px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">
+                <input type="tel" id="cfg-nuevo-pin-perfil" class="pin-masked-input" data-pin-field="true" placeholder="PIN (4 dig)" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellcheck="false" style="width:110px;text-align:center;font-size:12px;padding:8px 28px 8px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">
                 <button type="button" onclick="window._togglePasswordVisibility('cfg-nuevo-pin-perfil', this)" class="btn-toggle-eye" title="Mostrar / Ocultar PIN">${SVG_EYE}</button>
               </div>
             </div>
@@ -619,7 +621,6 @@ export function renderPerfilesPinsUI() {
       </div>
     `}
   `;
-  targets.forEach(t => { t.innerHTML = designerHTML; });
 }
 
 export async function guardarPinsConfig() {
@@ -1520,6 +1521,9 @@ export async function cambiarPin() {
 
   const hashed = await hashPin(nuevo + perfil.email);
   setPinHash(hashed);
+  if (auth && auth.currentUser && auth.currentUser.uid) {
+    await updateBiometricSecretIfLinked(auth.currentUser.uid, auth.currentUser.email || perfil.email, nuevo);
+  }
   autoSaveLocal();
   await guardarFirebase();
 
@@ -1561,7 +1565,7 @@ export function cerrarSesion() {
     const statusEl = document.getElementById('login-status');
     if (statusEl) statusEl.textContent = '';
     document.documentElement.classList.remove('is-superadmin-mode');
-    localStorage.clear();
+    clearLocalStoragePreservingBiometric();
     sessionStorage.clear();
     window.location.href = window.location.origin + window.location.pathname;
   });
@@ -1622,6 +1626,15 @@ export const SVG_EYE_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill
 window._togglePasswordVisibility = (inputId, btnEl) => {
   const input = document.getElementById(inputId);
   if (!input) return;
+  if (input.dataset && input.dataset.pinField === 'true') {
+    const wasMasked = input.classList.contains('pin-masked-input');
+    input.classList.toggle('pin-masked-input', !wasMasked);
+    if (btnEl) {
+      btnEl.innerHTML = wasMasked ? SVG_EYE_OFF : SVG_EYE;
+      btnEl.title = wasMasked ? 'Ocultar PIN' : 'Mostrar PIN';
+    }
+    return;
+  }
   const isPassword = input.type === 'password';
   input.type = isPassword ? 'text' : 'password';
   if (btnEl) {
@@ -2301,6 +2314,8 @@ window._toggleConfigSection = (secId) => {
       renderCategoriasConfigUI();
     } else if (secId === 'cfg-sec-tactica') {
       renderEsquemaPredeterminadoUI();
+    } else if (secId === 'cfg-sec-seguridad') {
+      renderBiometricConfigUI();
     } else if (secId === 'cfg-sec-kits') {
       renderKitGallery('A');
     }
@@ -3024,3 +3039,108 @@ window._usarLogoClubEnPerfil = async (profId) => {
 };
 
 window._cerrarSesionCompleta = cerrarSesion;
+
+export function renderBiometricConfigUI() {
+  const badge = document.getElementById('cfg-bio-status-badge');
+  const desc = document.getElementById('cfg-bio-desc');
+  const btnLink = document.getElementById('btn-cfg-link-bio');
+  const btnUnlink = document.getElementById('btn-cfg-unlink-bio');
+  const passWrap = document.getElementById('cfg-bio-pass-wrap');
+  if (!badge || !btnLink || !btnUnlink) return;
+
+  if (!isBiometricSupported()) {
+    badge.textContent = 'No compatible';
+    badge.style.background = 'rgba(231,76,60,0.16)';
+    badge.style.color = '#e74c3c';
+    if (desc) desc.textContent = 'Este navegador o dispositivo no dispone de sensor biométrico compatible (WebAuthn).';
+    btnLink.style.display = 'none';
+    btnUnlink.style.display = 'none';
+    if (passWrap) passWrap.style.display = 'none';
+    return;
+  }
+
+  const uid = (auth && auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : null;
+  const linked = getBiometricLinkedAccount(uid);
+
+  if (linked) {
+    badge.textContent = '✅ Vinculado';
+    badge.style.background = 'rgba(46,204,113,0.18)';
+    badge.style.color = '#2ecc71';
+    const mailTxt = linked.email || perfil.email || 'tu cuenta';
+    if (desc) desc.innerHTML = `Huella / Face ID activa en este dispositivo para iniciar sesión en <strong style="color:#fff;">${mailTxt}</strong>. <em>No se solicita en los PINs de perfiles.</em>`;
+    btnLink.textContent = '🔄 RE-VINCULAR HUELLA / FACE ID';
+    btnLink.style.display = 'inline-flex';
+    btnLink.style.justifyContent = 'center';
+    btnUnlink.style.display = 'inline-flex';
+    btnUnlink.style.justifyContent = 'center';
+    if (passWrap) passWrap.style.display = 'none';
+  } else {
+    badge.textContent = 'No vinculado';
+    badge.style.background = 'rgba(255,255,255,0.08)';
+    badge.style.color = '#aaa';
+    if (desc) desc.textContent = 'Vincula tu huella o Face ID únicamente para iniciar sesión en la cuenta. No se pedirá en las claves de perfiles.';
+    btnLink.textContent = '🫆 VINCULAR HUELLA / FACE ID';
+    btnLink.style.display = 'inline-flex';
+    btnLink.style.justifyContent = 'center';
+    btnUnlink.style.display = 'none';
+  }
+}
+
+window._vincularBiometriaDesdeConfig = async () => {
+  if (!isBiometricSupported()) {
+    return mostrarNotificacionApp('Biometría No Disponible', 'Este dispositivo o navegador no soporta autenticación biométrica (WebAuthn).', false);
+  }
+  const user = auth && auth.currentUser ? auth.currentUser : null;
+  const uid = user ? user.uid : 'default_user';
+  const emailCuenta = ((user && user.email) || perfil.email || '').trim();
+
+  const transient = typeof window._getTransientBioCreds === 'function' ? window._getTransientBioCreds() : null;
+  let secretToBind = (transient && transient.secret && (!transient.email || transient.email.toLowerCase() === emailCuenta.toLowerCase()))
+    ? transient.secret
+    : '';
+
+  const passWrap = document.getElementById('cfg-bio-pass-wrap');
+  const passInput = document.getElementById('cfg-bio-account-pass');
+
+  if (!secretToBind) {
+    const typedPass = passInput ? passInput.value.trim() : '';
+    if (!typedPass) {
+      if (passWrap) passWrap.style.display = 'block';
+      if (passInput) passInput.focus();
+      return mostrarToastRapido('Confirmar Contraseña', 'Ingresa la contraseña de tu cuenta para vincular la huella o Face ID.', true);
+    }
+    if (emailCuenta) {
+      try {
+        await signInWithEmailAndPassword(auth, emailCuenta, typedPass);
+      } catch (_authErr) {
+        return mostrarNotificacionApp('Contraseña Incorrecta', 'La contraseña ingresada no coincide con la de tu cuenta.', false);
+      }
+    }
+    secretToBind = typedPass;
+  }
+
+  try {
+    const ok = await registerBiometric(uid, { email: emailCuenta, secret: secretToBind });
+    if (ok) {
+      if (passInput) passInput.value = '';
+      if (passWrap) passWrap.style.display = 'none';
+      renderBiometricConfigUI();
+      if (typeof window._actualizarIndicadorBiometriaLogin === 'function') {
+        window._actualizarIndicadorBiometriaLogin();
+      }
+      mostrarNotificacionApp('Biometría Vinculada', '✅ Podrás iniciar sesión con tu huella o Face ID desde la pantalla de ingreso.', true);
+    }
+  } catch (err) {
+    mostrarNotificacionApp('Aviso de Biometría', err.message || 'No se completó el registro biométrico.', false);
+  }
+};
+
+window._desvincularBiometriaDesdeConfig = () => {
+  const uid = (auth && auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : null;
+  unlinkBiometric(uid);
+  renderBiometricConfigUI();
+  if (typeof window._actualizarIndicadorBiometriaLogin === 'function') {
+    window._actualizarIndicadorBiometriaLogin();
+  }
+  mostrarToastRapido('Biometría Desvinculada', 'Se eliminó el enlace biométrico de este dispositivo.', true);
+};

@@ -127,19 +127,19 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
           <div id="pin-profile-subtitle" style="font-size:11px;color:#888;margin-top:2px;">Ingresa tu PIN de 4 números</div>
         </div>
 
-        <!-- FILA OTP DE 4 CASILLAS (TECLADO NUMÉRICO NATIVO) -->
+        <!-- FILA OTP DE 4 CASILLAS (TECLADO NUMÉRICO NATIVO — AISLADO DE BIOMETRÍA Y GESTOR DE CLAVES) -->
         <div id="otp-slots-row" class="otp-row" data-status="idle">
-          <div class="otp-slot-box">
-            <input class="otp-slot-input" id="otp-input-0" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Dígito 1 de 4">
+          <div class="otp-slot-box" data-masked="true" data-filled="false">
+            <input class="otp-slot-input pin-masked-input" id="otp-input-0" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-label="Dígito 1 de 4">
           </div>
-          <div class="otp-slot-box">
-            <input class="otp-slot-input" id="otp-input-1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 2 de 4">
+          <div class="otp-slot-box" data-masked="true" data-filled="false">
+            <input class="otp-slot-input pin-masked-input" id="otp-input-1" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-label="Dígito 2 de 4">
           </div>
-          <div class="otp-slot-box">
-            <input class="otp-slot-input" id="otp-input-2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 3 de 4">
+          <div class="otp-slot-box" data-masked="true" data-filled="false">
+            <input class="otp-slot-input pin-masked-input" id="otp-input-2" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-label="Dígito 3 de 4">
           </div>
-          <div class="otp-slot-box">
-            <input class="otp-slot-input" id="otp-input-3" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 4 de 4">
+          <div class="otp-slot-box" data-masked="true" data-filled="false">
+            <input class="otp-slot-input pin-masked-input" id="otp-input-3" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-label="Dígito 4 de 4">
           </div>
         </div>
 
@@ -168,10 +168,21 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
     document.getElementById('otp-input-3')
   ];
 
+  function syncOtpBoxState() {
+    otpInputs.forEach(inp => {
+      if (!inp) return;
+      inp.classList.toggle('pin-masked-input', otpMaskActive);
+      const box = inp.parentElement;
+      if (box) {
+        box.setAttribute('data-masked', otpMaskActive ? 'true' : 'false');
+        box.setAttribute('data-filled', inp.value ? 'true' : 'false');
+      }
+    });
+  }
+
   window._toggleMaskOtpPin = () => {
     otpMaskActive = !otpMaskActive;
-    const type = otpMaskActive ? 'password' : 'text';
-    otpInputs.forEach(inp => { if (inp) inp.type = type; });
+    syncOtpBoxState();
     const txt = document.getElementById('otp-mask-text');
     const ico = document.getElementById('otp-mask-icon');
     if (txt) txt.textContent = otpMaskActive ? 'Mostrar PIN' : 'Ocultar PIN';
@@ -197,6 +208,7 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
       msgEl.style.color = status === 'error' ? '#FF3B30' : (status === 'success' ? '#34C759' : '#888');
     }
     otpInputs.forEach(inp => { if (inp) inp.value = ''; });
+    syncOtpBoxState();
   }
 
   function checkOtpPin() {
@@ -282,6 +294,7 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
     inp.addEventListener('input', (e) => {
       const val = e.target.value.replace(/\D/g, '');
       e.target.value = val ? val[val.length - 1] : '';
+      syncOtpBoxState();
 
       if (e.target.value) {
         if (idx < 3) {
@@ -298,6 +311,7 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
         if (!e.target.value && idx > 0) {
           e.preventDefault();
           otpInputs[idx - 1].value = '';
+          syncOtpBoxState();
           otpInputs[idx - 1].focus();
         }
       } else if (e.key === 'ArrowLeft' && idx > 0) {
@@ -322,6 +336,7 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
       pasted.split('').forEach((digit, i) => {
         if (otpInputs[i]) otpInputs[i].value = digit;
       });
+      syncOtpBoxState();
 
       if (pasted.length === 4) {
         checkOtpPin();
