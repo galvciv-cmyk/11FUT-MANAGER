@@ -1,5 +1,5 @@
-import { perfil, setPinHash, setCategoriaActiva, autoSaveLocal, updateStats, updateHistorial, categoriasData, plantel, currentProfile, isSuperAdmin, DEFAULT_PLANTEL, DEFAULT_PERFIL, DEFAULT_PLANTILLA_CONVOCATORIA, aplicarPlantillaConvocatoria, obtenerAvatarPerfil, sincronizarAvataresConLogoClub, esAdminOEntrenadorUnico, TABLA_PLANES_SAAS, TABLA_SAAS_PLANES, obtenerPlanPorDTs, KITS, generarFechaVencimientoPrueba } from "./state.js";
-import { guardarFirebase, hashPin, getPublicId, auth, db } from "../services/firebase.js";
+import { perfil, setPinHash, setCategoriaActiva, autoSaveLocal, updateStats, updateHistorial, categoriasData, plantel, currentProfile, isSuperAdmin, DEFAULT_PLANTEL, DEFAULT_PERFIL, DEFAULT_PLANTILLA_CONVOCATORIA, aplicarPlantillaConvocatoria, obtenerAvatarPerfil, sincronizarAvataresConLogoClub, esAdminOEntrenadorUnico, TABLA_PLANES_SAAS, TABLA_SAAS_PLANES, obtenerPlanPorDTs, KITS, generarFechaVencimientoPrueba, asegurarPerfilFisioterapia } from "./state.js";
+import { guardarFirebase, hashPin, getPublicId, auth, db, sincronizarEstadoDesdeNube } from "../services/firebase.js";
 import { doc, setDoc } from "firebase/firestore";
 import { signOut, signInWithEmailAndPassword } from "firebase/auth";
 import { isBiometricSupported, hasBiometricRegistered, getBiometricLinkedAccount, registerBiometric, unlinkBiometric, clearLocalStoragePreservingBiometric, updateBiometricSecretIfLinked } from "./biometric.js";
@@ -206,7 +206,7 @@ function _dispararAutoGuardado(inmediato = false) {
   }
 }
 
-export function abrirConfig() {
+export async function abrirConfig() {
   const modal = document.getElementById('config-modal');
   if (!modal) return;
 
@@ -214,6 +214,9 @@ export function abrirConfig() {
   modal.style.display = 'flex';
 
   try {
+    await sincronizarEstadoDesdeNube().catch(() => {});
+    asegurarPerfilFisioterapia();
+
     const emailDisplay = document.getElementById('cfg-email-display');
     if (emailDisplay) emailDisplay.textContent = perfil.email || 'Invitado';
 
@@ -240,14 +243,20 @@ export function abrirConfig() {
     if (planVencEl) {
       if (isSuperAdmin()) {
         planVencEl.textContent = 'ACCESO VITALICIO';
-      } else if (perfil.fechaVencimiento) {
-        try {
-          planVencEl.textContent = 'Vence: ' + new Date(perfil.fechaVencimiento).toLocaleDateString();
-        } catch (e) {
-          planVencEl.textContent = 'Vence: ' + perfil.fechaVencimiento;
-        }
       } else {
-        planVencEl.textContent = '';
+        const maxP = perfil.maxPerfiles || 1;
+        const dtsPlan = maxP <= 1 ? 1 : (maxP - 1);
+        const planInfo = obtenerPlanPorDTs(dtsPlan);
+        const planTxt = dtsPlan > 8 ? `Plan Institucional (${dtsPlan} DTs)` : planInfo.nombre;
+        let vencTxt = '';
+        if (perfil.fechaVencimiento) {
+          try {
+            vencTxt = ' • Vence: ' + new Date(perfil.fechaVencimiento).toLocaleDateString();
+          } catch (e) {
+            vencTxt = ' • Vence: ' + perfil.fechaVencimiento;
+          }
+        }
+        planVencEl.textContent = `${planTxt}${vencTxt}`;
       }
     }
 
@@ -494,6 +503,9 @@ export function renderPerfilesPinsUI() {
       perfil.profiles.unshift(defaultAdmin);
     } else {
       defaultAdmin.id = 'admin'; // Forzar ID protegido
+    }
+    asegurarPerfilFisioterapia();
+    if (defaultAdmin) {
       defaultAdmin.rol = 'ADMIN';
     }
   }
@@ -506,7 +518,7 @@ export function renderPerfilesPinsUI() {
     p.equipos = p.equipos.slice(0, 3);
   });
 
-  const totalPerfiles = perfil.profiles.length;
+  const totalPerfiles = perfil.profiles.filter(p => p.rol !== 'FISIO' && p.id !== 'fisio').length;
 
   cont.innerHTML = `
     ${maxContratado === 1 && !isMaster ? `
@@ -525,11 +537,12 @@ export function renderPerfilesPinsUI() {
     const tienePIN = p.pin && p.pin.trim() !== '';
     const pinIcon = tienePIN ? '🔒' : '🔓';
     const pinColor = tienePIN ? '#d4af37' : '#555';
-    const esPredeterminado = p.id === 'admin' || (maxContratado === 1 && !isMaster);
+    const esFisio = p.rol === 'FISIO' || p.id === 'fisio';
+    const esPredeterminado = p.id === 'admin' || esFisio || (maxContratado === 1 && !isMaster);
     const tieneEquipos = p.equipos && p.equipos.length > 0;
     const equiposTexto = tieneEquipos ? p.equipos.join(', ') : '';
     const subLabel = tieneEquipos ? `(${equiposTexto})` : '<small style="color:#888;">(Sin equipos asignados)</small>';
-    const rolDisplay = (maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol;
+    const rolDisplay = esFisio ? '🏥 FISIOTERAPIA / ENFERMERÍA' : ((maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol);
 
     const usaFotoPropia = Boolean(p.avatarPersonalizado && p.avatarCustom);
     const avatarMostrar = obtenerAvatarPerfil(p);
@@ -569,7 +582,7 @@ export function renderPerfilesPinsUI() {
         <!-- Equipos (máximo 3) -->
         <div style="display:flex;flex-direction:column;gap:2px;">
           <label style="font-size:10px;color:#aaa;font-weight:700;">Equipos asignados a este perfil (máx 3, sep. por coma):</label>
-          <input type="text" id="cfg-equipos-input-${p.id}" value="${equiposTexto}" placeholder="Sin equipos. Escribe hasta 3 equipos (ej. Sub-16 A, Sub-16 B)" style="font-size:12px;padding:6px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">
+          ${esFisio ? `<div style="font-size:11px;color:#d8b4fe;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);border-radius:6px;padding:6px 8px;">🏥 Supervisión médica transversal de <strong>todas las categorías del club</strong> (Incluido en Plan 8 DTs).</div>` : `<input type="text" id="cfg-equipos-input-${p.id}" value="${equiposTexto}" placeholder="Sin equipos. Escribe hasta 3 equipos (ej. Sub-16 A, Sub-16 B)" style="font-size:12px;padding:6px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">`}
         </div>
         <!-- PIN -->
         <div style="display:flex;align-items:center;gap:8px;">
@@ -695,7 +708,7 @@ window._guardarPinsConfig = guardarPinsConfig;
 
 window._eliminarPerfilConfig = (profId) => {
   if (!perfil.profiles) return;
-  if (profId === 'admin') {
+  if (profId === 'admin' || profId === 'fisio') {
     return mostrarNotificacionApp('Perfil Protegido', 'El perfil Director Deportivo (ADMIN) es el perfil predeterminado de la institución y no se puede eliminar.', false);
   }
   const idx = perfil.profiles.findIndex(p => p.id === profId);
@@ -716,7 +729,9 @@ window._eliminarPerfilConfig = (profId) => {
 window._agregarNuevoPerfilDT = () => {
   const isMaster = isSuperAdmin();
   const maxContratado = isMaster ? 8 : (perfil.maxPerfiles || 1);
-  if ((perfil.profiles || []).length >= maxContratado) {
+  const _perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio');
+  if (_perfilesSinFisio.length >= maxContratado && false) { /* skip old */ }
+  if (_perfilesSinFisio.length >= maxContratado) {
     return mostrarModalUpgradePlan(perfil.profiles.length, maxContratado);
   }
 
@@ -2217,6 +2232,7 @@ export async function finalizarOnboardingWizard() {
       }
     }
 
+    asegurarPerfilFisioterapia();
     perfil.wizardCompletado = true;
     aplicarPerfil();
     autoSaveLocal();
@@ -2260,6 +2276,7 @@ export async function finalizarOnboardingWizard() {
     })();
   } catch (err) {
     console.error('Error al finalizar Wizard:', err);
+    asegurarPerfilFisioterapia();
     perfil.wizardCompletado = true;
     if (modal) modal.style.display = 'none';
     const user = (window.firebaseAuth && window.firebaseAuth.currentUser) ? window.firebaseAuth.currentUser : null;

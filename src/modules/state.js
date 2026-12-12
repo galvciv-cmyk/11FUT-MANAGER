@@ -88,13 +88,43 @@ export const TABLA_PLANES_SAAS = [
   { dts: 5, admin: true, mensual: 20, anual: 200, costoRealDtMes: 4.00, nombre: 'Plan Academia 5 DTs', desc: 'Estructura integral para academias formativas medianas.' },
   { dts: 6, admin: true, mensual: 23, anual: 230, costoRealDtMes: 3.83, nombre: 'Plan Club Elite 6 DTs', desc: 'Alto rendimiento multidepartamental con 6 categorías activas.' },
   { dts: 7, admin: true, mensual: 26, anual: 260, costoRealDtMes: 3.71, nombre: 'Plan Club Elite 7 DTs', desc: 'Ecosistema integral para clubes de gran escala.' },
-  { dts: 8, admin: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Institución Máxima 8 DTs', desc: 'Capacidad máxima institucional con la tarifa por entrenador más económica.' },
+  { dts: 8, admin: true, fisio: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Institución Máxima 8 DTs', desc: 'Capacidad máxima institucional con tarifa preferencial + Perfil Fisioterapia / Enfermería incluido.' },
 ];
 export const TABLA_SAAS_PLANES = TABLA_PLANES_SAAS;
 
 export function obtenerPlanPorDTs(dts) {
-  const count = parseInt(dts, 10) || 1;
+  const count = Math.min(8, Math.max(1, parseInt(dts, 10) || 1));
   return TABLA_PLANES_SAAS.find(p => p.dts === count) || TABLA_PLANES_SAAS[0];
+}
+
+export function tienePlanFisioterapia(maxP = null) {
+  const cupo = parseInt(maxP !== null ? maxP : (perfil && perfil.maxPerfiles), 10) || 1;
+  return cupo >= 9;
+}
+
+export function asegurarPerfilFisioterapia() {
+  if (!perfil || !Array.isArray(perfil.profiles)) return false;
+  if (!tienePlanFisioterapia(perfil.maxPerfiles)) return false;
+
+  const existente = perfil.profiles.find(p => p && (p.rol === 'FISIO' || p.id === 'fisio'));
+  if (!existente) {
+    perfil.profiles.push({
+      id: 'fisio',
+      nombre: 'Fisioterapia / Enfermería',
+      rol: 'FISIO',
+      pin: '1234',
+      equipos: ['Todas las Categorías'],
+      avatar: perfil.logo || DEFAULT_CLUB_LOGO_URL
+    });
+    return true;
+  } else {
+    existente.rol = 'FISIO';
+    if (!existente.id) existente.id = 'fisio';
+    if (!Array.isArray(existente.equipos) || existente.equipos.length === 0) {
+      existente.equipos = ['Todas las Categorías'];
+    }
+  }
+  return false;
 }
 
 /** Genera la fecha de vencimiento para un nuevo usuario (3 días desde ahora) */

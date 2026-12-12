@@ -1,5 +1,5 @@
 import "./styles/main.css";
-import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, isPublicViewActive, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData } from "./modules/state.js";
+import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, isPublicViewActive, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData, asegurarPerfilFisioterapia, tienePlanFisioterapia } from "./modules/state.js";
 
 import { auth, hashPin, cargarFirebase, guardarFirebase, cargarFirebasePublico, limpiarDocumentosObsoletosFirebase, db, useEmulator } from "./services/firebase.js";
 import { setDoc, doc, onSnapshot } from "firebase/firestore";
@@ -15,6 +15,7 @@ import { abrirConfig, cerrarConfig, guardarNombres, guardarKits, guardarLogo, gu
 
 import { renderProfileSelector } from "./modules/profileSelector.js";
 import { renderAdminDashboard } from "./modules/adminDashboard.js";
+import { renderPhysioPortal } from "./modules/physioPortal.js";
 import { renderSuperAdminDashboard, renderMarquesinasDinamicas } from "./modules/superAdmin.js";
 import { currentProfile, setCurrentProfile, getCurrentProfile, esAdminOEntrenadorUnico } from "./modules/state.js";
 import { initEntrenamientosUI, renderBibliotecaEjercicios, renderPlannerUI, renderAsistenciaUI, renderLesionesUI } from "./modules/training.js";
@@ -419,7 +420,8 @@ const TAB_ROUTES = {
   5: 'historial',
   6: 'entrenamientos',
   7: 'admin',
-  8: 'superadmin'
+  8: 'superadmin',
+  9: 'fisioterapia'
 };
 
 const ROUTE_TABS = {
@@ -431,6 +433,7 @@ const ROUTE_TABS = {
   '#entrenamientos': 6,
   '#admin': 7,
   '#superadmin': 8,
+  '#fisioterapia': 9,
   '#profiles': 'profiles',
   '#perfiles': 'profiles',
   '#verificar-email': 'verificar-email',
@@ -446,7 +449,8 @@ const TAB_LABELS = {
   5: 'HISTORIAL',
   6: 'ENTRENAMIENTOS',
   7: 'PANEL ADMIN',
-  8: 'SÚPER ADMIN'
+  8: 'SÚPER ADMIN',
+  9: 'FISIOTERAPIA'
 };
 
 // ══════════════════════════════════════════
@@ -482,8 +486,8 @@ export function switchTab(n, updateHash = true) {
   if (profActivo && !currentProfile) {
     setCurrentProfile(profActivo);
   }
-  // esAdminRol: basado en rol ADMIN o cuenta con 1 solo DT
-  const esAdminRol = esAdminOEntrenadorUnico(profActivo);
+  const esFisioRol = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
+  const esAdminRol = !esFisioRol && esAdminOEntrenadorUnico(profActivo);
 
   // Contar cuántos perfiles DT existen activamente (sin contar el Admin)
   const dtActivos = (perfil.profiles || []).filter(p => p.rol === 'DT').length;
@@ -497,9 +501,13 @@ export function switchTab(n, updateHash = true) {
     return;
   }
   document.documentElement.classList.remove('is-superadmin-mode');
-  if (n === 8) {
+  if (esFisioRol) {
+    n = 9;
+  } else if (n === 8) {
     n = esAdminRol ? 7 : 1;
   } else if (n === 7 && !esAdminRol) {
+    n = 1;
+  } else if (n === 9 && !esAdminRol && !esFisioRol) {
     n = 1;
   }
 
@@ -529,7 +537,9 @@ export function switchTab(n, updateHash = true) {
   if (n === 6) initEntrenamientosUI();
   if (n === 7) renderAdminDashboard(document.getElementById('admin-dashboard-container'));
   if (n === 8) renderSuperAdminDashboard();
+  if (n === 9) renderPhysioPortal(document.getElementById('physio-portal-container'));
 
+  actualizarBannerComunicadoAdmin();
   verificarMembresiaYLock();
 }
 
@@ -570,6 +580,42 @@ window._switchTab = switchTab;
 
 window._refrescarVisibilidadTabs = () => {
   actualizarVisibilidadPestanasRol();
+};
+
+export function actualizarBannerComunicadoAdmin() {
+  const banner = document.getElementById('banner-comunicado-admin');
+  if (!banner) return;
+
+  const isMaster = isSuperAdmin();
+  const isPublic = document.documentElement.classList.contains('is-public-mode') || isPublicViewActive;
+  const profActivo = currentProfile || (perfil.profiles || []).find(p => p.id === localStorage.getItem('11fut_active_profile_id'));
+  const esFisio = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
+  const texto = (perfil.comunicadoAdmin && perfil.comunicadoAdmin.texto) ? String(perfil.comunicadoAdmin.texto).trim() : '';
+
+  if (isMaster || isPublic || esFisio || !texto) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  const txtEl = document.getElementById('banner-comunicado-admin-texto');
+  const fechaEl = document.getElementById('banner-comunicado-admin-fecha');
+  if (txtEl) txtEl.textContent = texto;
+  if (fechaEl) fechaEl.textContent = perfil.comunicadoAdmin?.fecha ? `Publicado: ${perfil.comunicadoAdmin.fecha}` : '';
+  banner.style.display = 'flex';
+}
+window._actualizarBannerComunicadoAdmin = actualizarBannerComunicadoAdmin;
+
+window._refrescarVistasMedicasYAdmin = () => {
+  try { renderLesionesUI(); } catch (_e) {}
+  try { renderAsistenciaUI(); } catch (_e) {}
+  const s9 = document.getElementById('s9');
+  if (s9 && s9.style.display !== 'none') {
+    try { renderPhysioPortal(document.getElementById('physio-portal-container')); } catch (_e) {}
+  }
+  const s7 = document.getElementById('s7');
+  if (s7 && s7.style.display !== 'none') {
+    try { renderAdminDashboard(document.getElementById('admin-dashboard-container')); } catch (_e) {}
+  }
 };
 
 
@@ -1638,7 +1684,9 @@ export function actualizarVisibilidadPestanasRol() {
   const tab6 = document.getElementById('tab-6'); // Entrenamientos
   const tab7 = document.getElementById('tab-7'); // Panel Admin
   const tab8 = document.getElementById('tab-8'); // Súper Admin
+  const tab9 = document.getElementById('tab-9'); // Fisioterapia / Enfermería
   const btnModoPartido = document.getElementById('btn-modo-partido');
+  const esFisioRol = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
 
   // SÚPER ADMIN (CUENTA MASTER PLATAFORMA SAAS):
   // Desacoplado al 100% de la gestión deportiva (no ve pizarra táctica, plantel, convocatorias, etc.)
@@ -1651,6 +1699,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab6) tab6.style.display = 'none';
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'block';
+    if (tab9) tab9.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
 
     const selCat = document.getElementById('header-category-selector');
@@ -1664,6 +1713,26 @@ export function actualizarVisibilidadPestanasRol() {
     return;
   }
 
+  // PERFIL CLÍNICO: FISIOTERAPIA Y ENFERMERÍA (PORTAL AISLADO)
+  if (esFisioRol) {
+    if (tab1) tab1.style.display = 'none';
+    if (tab2) tab2.style.display = 'none';
+    if (tab3) tab3.style.display = 'none';
+    if (tab4) tab4.style.display = 'none';
+    if (tab5) tab5.style.display = 'none';
+    if (tab6) tab6.style.display = 'none';
+    if (tab7) tab7.style.display = 'none';
+    if (tab8) tab8.style.display = 'none';
+    if (tab9) tab9.style.display = 'block';
+    if (btnModoPartido) btnModoPartido.style.display = 'none';
+    const btnCfg = document.getElementById('btn-config');
+    if (btnCfg) btnCfg.style.display = 'none';
+    return;
+  }
+
+  const btnCfgNormal = document.getElementById('btn-config');
+  if (btnCfgNormal) btnCfgNormal.style.display = 'inline-flex';
+
   // CUENTAS DE 1 SOLO PERFIL (Plan DT Individual):
   // El entrenador independiente trabaja directo en sus herramientas de cancha (Tabs 1 a 6 + Modo Partido)
   // El Tab 7 (Panel Director Deportivo) queda reservado para planes de Club / Academia
@@ -1676,6 +1745,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab6) tab6.style.display = 'block';
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'none';
+    if (tab9) tab9.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'flex';
     return;
   }
@@ -1691,6 +1761,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab6) tab6.style.display = 'block';
     if (tab7) tab7.style.display = 'block';
     if (tab8) tab8.style.display = 'none';
+    if (tab9) tab9.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
 
     if (btnModoPartido) btnModoPartido.style.display = 'flex';
   } else {
@@ -1704,6 +1775,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab6) tab6.style.display = 'block';
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'none';
+    if (tab9) tab9.style.display = 'none';
 
     const s7 = document.getElementById('s7');
     const s8 = document.getElementById('s8');
@@ -1742,6 +1814,8 @@ function handleProfileSelected(prof) {
   const isMaster = isSuperAdmin();
   if (isMaster) {
     switchTab(8, true);
+  } else if (prof && (prof.rol === 'FISIO' || prof.id === 'fisio')) {
+    switchTab(9, true);
   } else {
     // Restaurar la pestaña exacta donde estaba el usuario según el URL Hash (#tactica, #stats, etc.)
     const currentHash = window.location.hash || '';
@@ -2026,7 +2100,12 @@ async function initApp() {
           }
           if (maxP && maxP !== perfil.maxPerfiles) {
             perfil.maxPerfiles = maxP;
+            asegurarPerfilFisioterapia();
             huboCambios = true;
+          }
+          if (p.comunicadoAdmin !== undefined) {
+            perfil.comunicadoAdmin = p.comunicadoAdmin;
+            actualizarBannerComunicadoAdmin();
           }
           if (clubNom && (!perfil.club || perfil.club === '11FUT MANAGER' || perfil.club === 'Club Registrado')) {
             perfil.club = clubNom;
@@ -2037,6 +2116,11 @@ async function initApp() {
             autoSaveLocal();
             verificarMembresiaYLock();
             aplicarPerfil();
+            actualizarVisibilidadPestanasRol();
+            const cfgModal = document.getElementById('config-modal');
+            if (cfgModal && cfgModal.style.display === 'flex') {
+              abrirConfig();
+            }
 
             // Si estaba en pantalla de espera de aprobación y el estado ya es ACTIVO o PRUEBA
             const pendingScreen = document.getElementById('pending-approval-screen');
@@ -2212,8 +2296,8 @@ async function initApp() {
     });
   }
 
-  // Bind Navigation Items 1 to 8 Direct
-  [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => {
+  // Bind Navigation Items 1 to 9 Direct
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(n => {
     const tabEl = document.getElementById(`tab-${n}`);
     tabEl?.addEventListener('click', () => switchTab(n));
   });

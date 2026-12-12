@@ -1,4 +1,4 @@
-import { perfil, setCurrentProfile, setCategoriaActiva, autoSaveLocal, isSuperAdmin, obtenerAvatarPerfil } from "./state.js";
+import { perfil, setCurrentProfile, setCategoriaActiva, autoSaveLocal, isSuperAdmin, obtenerAvatarPerfil, asegurarPerfilFisioterapia } from "./state.js";
 import { mostrarNotificacionApp, mostrarConfirmacionApp, mostrarToastRapido, cerrarSesion } from "./config.js";
 import { guardarFirebase } from "../services/firebase.js";
 
@@ -56,6 +56,7 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
       };
       perfil.profiles = [hasAdmin, ...(perfil.profiles || [])];
     }
+    asegurarPerfilFisioterapia();
   }
 
   let profilesList = perfil.profiles;
@@ -83,12 +84,23 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
 
       <!-- GRILLA DE AVATARES ESTILO STREAMING -->
       <div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:24px;margin-bottom:24px;">
-        ${profilesList.map(p => `
+        ${profilesList.map(p => {
+          const esFisio = p.rol === 'FISIO' || p.id === 'fisio';
+          const esAdminCard = !esFisio && (p.rol === 'ADMIN' || (perfil.profiles && perfil.profiles.length <= 1));
+          const ringColor = esFisio ? '#a855f7' : (esAdminCard ? 'var(--oro)' : '#2ecc71');
+          const badgeText = esFisio ? '🏥 FISIO' : ((p.rol !== 'ADMIN' && perfil.profiles && perfil.profiles.length <= 1) ? 'DT (ADMIN)' : p.rol);
+          const badgeFg = esFisio ? '#fff' : '#000';
+          const esProtegido = (p.id === 'admin' || p.id === 'dt_principal' || esFisio || profilesList.length <= 1);
+          const subTexto = esFisio
+            ? 'Fisioterapia & Enfermería'
+            : ((p.equipos && p.equipos.length > 0) ? p.equipos.join(', ') : (p.categoria ? p.categoria : (p.rol === 'ADMIN' ? 'Dirección General' : 'Sin equipos asignados')));
+
+          return `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
-            ${(p.id === 'admin' || p.id === 'dt_principal' || profilesList.length <= 1) ? `
-              <div title="Perfil Principal (No eliminable)" 
-                style="position:absolute;top:-6px;right:-6px;z-index:20;background:var(--oro);color:#000;border-radius:50%;width:24px;height:24px;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            ${esProtegido ? `
+              <div title="${esFisio ? 'Departamento Médico Institucional (Incluido en Plan 8 DTs)' : 'Perfil Principal (No eliminable)'}" 
+                style="position:absolute;top:-6px;right:-6px;z-index:20;background:${esFisio ? '#a855f7' : 'var(--oro)'};color:${esFisio ? '#fff' : '#000'};border-radius:50%;width:24px;height:24px;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);">
+                ${esFisio ? '🏥' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'}
               </div>
             ` : `
               <button onclick="event.stopPropagation(); window._eliminarPerfilDT('${p.id}')" 
@@ -98,15 +110,16 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
               </button>
             `}
             <div class="profile-card-item" onclick="window._onSelectProfileCard('${p.id}')" style="display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.2s ease;">
-              <div style="width:110px;height:110px;border-radius:50%;border:3px solid ${(p.rol === 'ADMIN' || (perfil.profiles && perfil.profiles.length <= 1)) ? 'var(--oro)' : '#2ecc71'};padding:4px;background:#111;box-shadow:0 8px 25px rgba(0,0,0,0.6);position:relative;display:flex;align-items:center;justify-content:center;">
+              <div style="width:110px;height:110px;border-radius:50%;border:3px solid ${ringColor};padding:4px;background:#111;box-shadow:0 8px 25px rgba(0,0,0,0.6);position:relative;display:flex;align-items:center;justify-content:center;">
                 <img src="${obtenerAvatarPerfil(p)}" style="width:100%;height:100%;border-radius:50%;object-fit:${p.avatarPersonalizado ? 'cover' : 'contain'};padding:${p.avatarPersonalizado ? '0' : '4px'};box-sizing:border-box;" onerror="this.src='https://res.cloudinary.com/djhpfdklk/image/upload/v1785381498/11fut_logo_iqnyxk.png'">
-                <div style="position:absolute;bottom:0;right:0;background:${(p.rol === 'ADMIN' || (perfil.profiles && perfil.profiles.length <= 1)) ? 'var(--oro)' : '#2ecc71'};color:#000;font-size:10px;font-weight:900;padding:2px 6px;border-radius:10px;">${(p.rol !== 'ADMIN' && perfil.profiles && perfil.profiles.length <= 1) ? 'DT (ADMIN)' : p.rol}</div>
+                <div style="position:absolute;bottom:0;right:0;background:${ringColor};color:${badgeFg};font-size:10px;font-weight:900;padding:2px 6px;border-radius:10px;">${badgeText}</div>
               </div>
               <div style="margin-top:12px;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:#fff;">${p.nombre}</div>
-              <div style="font-size:11px;color:#aaa;">${(p.equipos && p.equipos.length > 0) ? p.equipos.join(', ') : (p.categoria ? p.categoria : (p.rol === 'ADMIN' ? 'Dirección General' : 'Sin equipos asignados'))}</div>
+              <div style="font-size:11px;color:${esFisio ? '#d8b4fe' : '#aaa'};">${subTexto}</div>
             </div>
           </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
 
       <div style="font-size:11px;color:#888;">Selecciona tu perfil e ingresa tu PIN de 4 dígitos</div>
@@ -357,8 +370,8 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
     const profTarget = perfil.profiles.find(x => x.id === pId);
     if (!profTarget) return;
 
-    if (pId === 'admin' || pId === 'dt_principal' || (perfil.profiles && perfil.profiles.length <= 1)) {
-      return mostrarNotificacionApp('Perfil Protegido', 'El perfil principal es indispensable para acceder a la cuenta y no se puede eliminar.', false);
+    if (pId === 'admin' || pId === 'dt_principal' || pId === 'fisio' || profTarget.rol === 'FISIO' || (perfil.profiles && perfil.profiles.length <= 1)) {
+      return mostrarNotificacionApp('Perfil Protegido', 'Este perfil institucional está protegido y no se puede eliminar.', false);
     }
 
     const adminProfile = perfil.profiles.find(x => x.id === 'admin') || { pin: '1234' };
@@ -402,7 +415,11 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
     const titleEl = document.getElementById('pin-profile-title');
     if (titleEl) titleEl.textContent = prof.nombre;
     const subEl = document.getElementById('pin-profile-subtitle');
-    if (subEl) subEl.textContent = prof.rol === 'ADMIN' ? 'Perfil Director Deportivo (ADMIN)' : 'Perfil Entrenador (DT)';
+    if (subEl) {
+      subEl.textContent = (prof.rol === 'FISIO' || prof.id === 'fisio')
+        ? 'Departamento de Fisioterapia y Enfermería'
+        : (prof.rol === 'ADMIN' ? 'Perfil Director Deportivo (ADMIN)' : 'Perfil Entrenador (DT)');
+    }
     const imgEl = document.getElementById('pin-profile-avatar-img');
     if (imgEl) {
       imgEl.src = obtenerAvatarPerfil(prof);

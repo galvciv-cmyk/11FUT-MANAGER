@@ -2,7 +2,7 @@
 // 11FUT MANAGER - MÓDULO DE ENTRENAMIENTOS, PLANNER, ASISTENCIA Y MÉDICO
 // ══════════════════════════════════════════════════════════════════════════
 
-import { perfil, categoriasData, plantel, setCategoriaActiva, autoSaveLocal, DEFAULT_PLANTEL } from './state.js';
+import { perfil, categoriasData, plantel, setCategoriaActiva, autoSaveLocal, DEFAULT_PLANTEL, currentProfile } from './state.js';
 import { guardarFirebase } from '../services/firebase.js';
 import { mostrarNotificacionApp, mostrarConfirmacionApp } from './config.js';
 
@@ -110,8 +110,8 @@ let modalLevelFilter = 'all';
 let modalCatFilter = 'all';
 let searchQuery = '';
 
-export function getEntrenamientosData() {
-  const cat = perfil.categoriaActiva || 'Sub-14';
+export function getEntrenamientosData(categoriaOverride = null) {
+  const cat = categoriaOverride || perfil.categoriaActiva || 'Sub-14';
   if (!categoriasData[cat]) {
     categoriasData[cat] = {
       plantel: JSON.parse(JSON.stringify(DEFAULT_PLANTEL)),
@@ -122,6 +122,7 @@ export function getEntrenamientosData() {
       sesiones: [],
       asistencia: {},
       lesiones: {},
+      historialAltas: [],
       customDrills: []
     };
   }
@@ -129,6 +130,7 @@ export function getEntrenamientosData() {
   if (!catObj.sesiones) catObj.sesiones = [];
   if (!catObj.asistencia) catObj.asistencia = {};
   if (!catObj.lesiones) catObj.lesiones = {};
+  if (!catObj.historialAltas) catObj.historialAltas = [];
   if (!catObj.customDrills) catObj.customDrills = [];
   return catObj;
 }
@@ -1564,6 +1566,7 @@ export function renderPasarListaStep() {
     if (modal) modal.style.display = 'none';
     mostrarNotificacionApp('¡Lista Completada!', `🎉 Se tomó asistencia a los ${pasarListaJugadores.length} jugadores de ${perfil.categoriaActiva} (Fecha: ${selectedAttendanceDate}).`);
     renderAsistenciaUI();
+    procesarSiguienteParteMedicoCola();
     return;
   }
 
@@ -1588,7 +1591,11 @@ export async function marcarAsistenciaIndividual(estado) {
   catObj.asistencia[targetFecha][jugador.nombre] = estado;
 
   if (estado === 'lesionado') {
-    abrirModalLesion(jugador.nombre);
+    abrirModalLesion(jugador.nombre, {
+      categoria: perfil.categoriaActiva || 'Sub-14',
+      origen: '🏋️ Entrenamiento',
+      diferirSiWizardActivo: true
+    });
   }
 
   pasarListaIndex++;
@@ -1600,6 +1607,12 @@ export async function marcarAsistenciaIndividual(estado) {
 
 window._iniciarPasarListaWizard = iniciarPasarListaWizard;
 window._marcarAsistenciaIndividual = (e) => marcarAsistenciaIndividual(e);
+window._cerrarWizardPasarLista = () => {
+  const modal = document.getElementById('modal-pasar-lista-wizard');
+  if (modal) modal.style.display = 'none';
+  renderAsistenciaUI();
+  procesarSiguienteParteMedicoCola();
+};
 
 export function toggleListadoCompleto() {
   listadoCompletoVisible = !listadoCompletoVisible;
@@ -1804,54 +1817,231 @@ export async function setAsistenciaEstado(nombre, estado) {
 
 window._setAsistenciaEstado = (n, e) => setAsistenciaEstado(n, e);
 
-// DEPARTAMENTO MÉDICO
+// ══════════════════════════════════════════════════════════════════════════
+// DEPARTAMENTO MÉDICO & COLA SECUENCIAL PARA MÚLTIPLES JUGADORES LESIONADOS
+// ══════════════════════════════════════════════════════════════════════════
 let targetJugadorLesion = '';
+let colaLesionadosPendientes = [];
+let lesionActualItem = null;
+let totalColaLesionadosActual = 0;
+let indiceColaLesionadosActual = 0;
 
-export function abrirModalLesion(nombreJugador) {
-  targetJugadorLesion = nombreJugador;
-  const modal = document.getElementById('modal-injury-report');
-  if (!modal) return;
+export function registrarLesionDirecta({
+  nombre,
+  categoria = null,
+  tipo = 'Sobrecarga Muscular',
+  diasEstimados = 7,
+  notas = '',
+  origen = '🏋️ Entrenamiento',
+  reportadoPor = '',
+  fechaInicio = null
+}) {
+  if (!nombre || !String(nombre).trim()) return null;
+  const cleanNombre = String(nombre).trim();
+  const catTarget = categoria || perfil.categoriaActiva || 'Sub-14';
+  const catObj = getEntrenamientosData(catTarget);
 
-  const titleEl = document.getElementById('injury-player-name');
-  if (titleEl) titleEl.textContent = nombreJugador;
-  modal.style.display = 'flex';
+  const numDias = Math.max(1, parseInt(String(diasEstimados).replace(/[^0-9]/g, ''), 10) || 7);
+  const startStr = fechaInicio || new Date().toISOString().split('T')[0];
+  const baseMs = startStr ? new Date(startStr + 'T12:00:00').getTime() : Date.now();
+  const safeBaseMs = Number.isNaN(baseMs) ? Date.now() : baseMs;
+  const fechaAltaEstimada = new Date(safeBaseMs + numDias * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+  const existente = catObj.lesiones[cleanNombre] || null;
+  const autor = reportadoPor || (currentProfile && currentProfile.nombre) || 'Cuerpo Técnico';
+
+  catObj.lesiones[cleanNombre] = {
+    tipo: (tipo || '').trim() || 'Evaluación médica pendiente',
+    tiempo: `${numDias} días`,
+    diasEstimados: numDias,
+    notas: (notas || '').trim(),
+    origen: origen || (existente && existente.origen) || '🏋️ Entrenamiento',
+    categoria: catTarget,
+    reportadoPor: autor,
+    fechaInicio: startStr,
+    fechaAltaEstimada,
+    bitacora: Array.isArray(existente?.bitacora) ? existente.bitacora : []
+  };
+
+  return catObj.lesiones[cleanNombre];
 }
 
-export async function guardarParteMedico() {
-  if (!targetJugadorLesion) return;
+export function resetColaLesionados() {
+  colaLesionadosPendientes = [];
+  lesionActualItem = null;
+  targetJugadorLesion = '';
+  totalColaLesionadosActual = 0;
+  indiceColaLesionadosActual = 0;
+}
+
+export function abrirModalLesion(nombreJugador, opciones = {}) {
+  if (!nombreJugador || !String(nombreJugador).trim()) return;
+  const nombre = String(nombreJugador).trim();
+  const categoria = opciones.categoria || perfil.categoriaActiva || 'Sub-14';
+  const origen = opciones.origen || '🏋️ Entrenamiento';
+  const diferir = Boolean(opciones.diferirSiWizardActivo);
+
+  const yaEnCola = colaLesionadosPendientes.some(
+    x => x.nombre === nombre && x.categoria === categoria
+  );
+  const esActual = lesionActualItem && lesionActualItem.nombre === nombre && lesionActualItem.categoria === categoria;
+
+  if (!yaEnCola && !esActual) {
+    colaLesionadosPendientes.push({ nombre, categoria, origen });
+    totalColaLesionadosActual += 1;
+  }
+
+  const wizardEl = document.getElementById('modal-pasar-lista-wizard');
+  const wizardAbierto = Boolean(wizardEl && wizardEl.style.display === 'flex');
+  if (diferir && wizardAbierto) {
+    return;
+  }
+
+  const modal = document.getElementById('modal-injury-report');
+  const modalYaAbierto = Boolean(modal && modal.style.display === 'flex' && lesionActualItem);
+  if (!modalYaAbierto) {
+    procesarSiguienteParteMedicoCola();
+  } else {
+    _actualizarEncabezadoModalLesion();
+  }
+}
+
+function _actualizarEncabezadoModalLesion() {
+  if (!lesionActualItem) return;
+  const titleEl = document.getElementById('injury-player-name');
+  const badgeEl = document.getElementById('injury-queue-badge');
+  const btnSave = document.getElementById('btn-save-medical-report');
+
+  const multiCat = lesionActualItem.categoria && lesionActualItem.categoria !== perfil.categoriaActiva;
+  if (titleEl) {
+    titleEl.textContent = multiCat
+      ? `${lesionActualItem.nombre} (${lesionActualItem.categoria})`
+      : lesionActualItem.nombre;
+  }
+
+  if (badgeEl) {
+    if (totalColaLesionadosActual > 1) {
+      badgeEl.textContent = `📋 JUGADOR LESIONADO ${indiceColaLesionadosActual} DE ${totalColaLesionadosActual}`;
+      badgeEl.style.display = 'inline-block';
+    } else {
+      badgeEl.style.display = 'none';
+    }
+  }
+
+  if (btnSave) {
+    const quedanMas = colaLesionadosPendientes.length > 0;
+    btnSave.textContent = quedanMas
+      ? `💾 GUARDAR Y PASAR AL SIGUIENTE (${colaLesionadosPendientes.length} restante${colaLesionadosPendientes.length > 1 ? 's' : ''})`
+      : '💾 GUARDAR PARTE MÉDICO';
+  }
+}
+
+export function procesarSiguienteParteMedicoCola() {
+  const modal = document.getElementById('modal-injury-report');
+  if (colaLesionadosPendientes.length === 0) {
+    lesionActualItem = null;
+    targetJugadorLesion = '';
+    totalColaLesionadosActual = 0;
+    indiceColaLesionadosActual = 0;
+    if (modal) modal.style.display = 'none';
+    if (typeof window._refrescarVistasMedicasYAdmin === 'function') {
+      window._refrescarVistasMedicasYAdmin();
+    }
+    return;
+  }
+
+  const next = colaLesionadosPendientes.shift();
+  lesionActualItem = next;
+  targetJugadorLesion = next.nombre;
+  indiceColaLesionadosActual += 1;
+
+  const catObj = getEntrenamientosData(next.categoria);
+  const prev = catObj.lesiones[next.nombre] || null;
 
   const inputTipo = document.getElementById('injury-type-input');
   const inputTiempo = document.getElementById('injury-time-input');
   const inputNotas = document.getElementById('injury-notes-input');
 
-  const tipo = inputTipo ? inputTipo.value.trim() : 'Sobrecarga Muscular';
-  const tiempoStr = inputTiempo ? inputTiempo.value.trim() : '7 días';
+  if (inputTipo) inputTipo.value = prev ? (prev.tipo || '') : '';
+  if (inputTiempo) inputTiempo.value = prev ? (prev.tiempo || '') : '';
+  if (inputNotas) inputNotas.value = prev ? (prev.notas || '') : '';
+
+  _actualizarEncabezadoModalLesion();
+
+  if (modal) {
+    modal.style.display = 'flex';
+  }
+}
+
+export async function cerrarOSaltarParteMedico() {
+  if (lesionActualItem) {
+    const catObj = getEntrenamientosData(lesionActualItem.categoria);
+    if (!catObj.lesiones[lesionActualItem.nombre]) {
+      registrarLesionDirecta({
+        nombre: lesionActualItem.nombre,
+        categoria: lesionActualItem.categoria,
+        tipo: 'Evaluación médica pendiente',
+        diasEstimados: 7,
+        notas: '',
+        origen: lesionActualItem.origen || '🏋️ Entrenamiento'
+      });
+      renderLesionesUI();
+      renderAsistenciaUI();
+      autoSaveLocal();
+      guardarFirebase().catch(() => {});
+    }
+  }
+  procesarSiguienteParteMedicoCola();
+}
+window._cerrarOSaltarParteMedico = cerrarOSaltarParteMedico;
+
+export async function guardarParteMedico() {
+  const nombreGuardar = (lesionActualItem && lesionActualItem.nombre) || targetJugadorLesion;
+  if (!nombreGuardar) return;
+
+  const catGuardar = (lesionActualItem && lesionActualItem.categoria) || perfil.categoriaActiva || 'Sub-14';
+  const origenGuardar = (lesionActualItem && lesionActualItem.origen) || '🏋️ Entrenamiento';
+
+  const inputTipo = document.getElementById('injury-type-input');
+  const inputTiempo = document.getElementById('injury-time-input');
+  const inputNotas = document.getElementById('injury-notes-input');
+
+  const tipo = (inputTipo && inputTipo.value.trim()) ? inputTipo.value.trim() : 'Sobrecarga Muscular';
+  const tiempoStr = (inputTiempo && inputTiempo.value.trim()) ? inputTiempo.value.trim() : '7 días';
   const notas = inputNotas ? inputNotas.value.trim() : '';
+  const numDias = Math.max(1, parseInt(tiempoStr.replace(/[^0-9]/g, ''), 10) || 7);
 
-  const numDias = parseInt(tiempoStr.replace(/[^0-9]/g, ''), 10) || 7;
-  const hoyMs = Date.now();
-  const fechaAltaMs = hoyMs + numDias * 24 * 60 * 60 * 1000;
-  const fechaAltaEstimada = new Date(fechaAltaMs).toISOString().split('T')[0];
-  const fechaInicio = new Date().toISOString().split('T')[0];
-
-  const catObj = getEntrenamientosData();
-  catObj.lesiones[targetJugadorLesion] = {
+  registrarLesionDirecta({
+    nombre: nombreGuardar,
+    categoria: catGuardar,
     tipo,
-    tiempo: `${numDias} días`,
     diasEstimados: numDias,
     notas,
-    fechaInicio,
-    fechaAltaEstimada
-  };
+    origen: origenGuardar
+  });
 
-  const modal = document.getElementById('modal-injury-report');
-  if (modal) modal.style.display = 'none';
+  const quedanMas = colaLesionadosPendientes.length > 0;
 
   renderLesionesUI();
   renderAsistenciaUI();
+  if (typeof window._refrescarVistasMedicasYAdmin === 'function') {
+    window._refrescarVistasMedicasYAdmin();
+  }
   autoSaveLocal();
   await guardarFirebase();
-  mostrarNotificacionApp('Parte Médico Guardado', `🏥 Lesión de ${targetJugadorLesion} registrada (${tipo}, ${numDias} días de reposo).`);
+
+  mostrarNotificacionApp(
+    'Parte Médico Guardado',
+    `🏥 Lesión de ${nombreGuardar} registrada (${tipo}, ${numDias} días de reposo).`
+  );
+
+  if (quedanMas) {
+    procesarSiguienteParteMedicoCola();
+  } else {
+    resetColaLesionados();
+    const modal = document.getElementById('modal-injury-report');
+    if (modal) modal.style.display = 'none';
+  }
 }
 
 export function renderLesionesUI() {
@@ -1880,11 +2070,17 @@ export function renderLesionesUI() {
       const diffMs = fAlta - hoyDate;
       const diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       const cumpleTiempo = diasRestantes <= 0;
+      const ultimaEvo = Array.isArray(info.bitacora) && info.bitacora.length > 0
+        ? info.bitacora[info.bitacora.length - 1]
+        : null;
 
       return `
         <div style="background:#160d1b;border:1px solid ${cumpleTiempo ? '#4caf50' : '#9c27b0'};border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:14px;font-weight:800;color:#e1bee7;">🏥 ${nombre}</div>
+            <div style="font-size:14px;font-weight:800;color:#e1bee7;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>🏥 ${nombre}</span>
+              ${info.origen ? `<span style="font-size:9.5px;background:rgba(168,85,247,0.2);color:#f0abfc;padding:1px 7px;border-radius:8px;font-weight:800;">${info.origen}</span>` : ''}
+            </div>
             <div style="font-size:11px;color:#ba68c8;margin-top:2px;">
               Lesión: <strong>${info.tipo}</strong> | Reposo: <strong>${info.tiempo || '7 días'}</strong>
             </div>
@@ -1895,9 +2091,10 @@ export function renderLesionesUI() {
               }
             </div>
             ${info.notas ? `<div style="font-size:10px;color:#aaa;margin-top:4px;">📝 ${info.notas}</div>` : ''}
+            ${ultimaEvo ? `<div style="font-size:10px;color:#d8b4fe;margin-top:4px;">💆‍♂️ Fisioterapia (${ultimaEvo.fecha || ''}): ${ultimaEvo.texto}</div>` : ''}
           </div>
           <div>
-            <button onclick="window._darAltaMedica('${nombre}')" style="background:${cumpleTiempo ? '#4caf50' : '#333'};color:${cumpleTiempo ? '#000' : '#ccc'};border:1px solid ${cumpleTiempo ? '#4caf50' : '#555'};padding:6px 12px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">
+            <button onclick="window._darAltaMedica('${nombre.replace(/'/g, "\\'")}')" style="background:${cumpleTiempo ? '#4caf50' : '#333'};color:${cumpleTiempo ? '#000' : '#ccc'};border:1px solid ${cumpleTiempo ? '#4caf50' : '#555'};padding:6px 12px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">
               ${cumpleTiempo ? '🟢 Dar Alta Médica' : '⚠️ Alta Anticipada'}
             </button>
           </div>
@@ -1907,8 +2104,9 @@ export function renderLesionesUI() {
   `;
 }
 
-export async function darAltaMedica(nombre, forzar = false) {
-  const catObj = getEntrenamientosData();
+export async function darAltaMedica(nombre, forzar = false, categoriaOverride = null) {
+  const catTarget = categoriaOverride || perfil.categoriaActiva || 'Sub-14';
+  const catObj = getEntrenamientosData(catTarget);
   if (!catObj.lesiones || !catObj.lesiones[nombre]) return;
 
   const info = catObj.lesiones[nombre];
@@ -1922,19 +2120,35 @@ export async function darAltaMedica(nombre, forzar = false) {
     return mostrarConfirmacionApp(
       'Recuperación No Cumplida',
       `⚠️ A ${nombre} todavía le faltan ${diasRestantes} días de recuperación médica (Alta prevista: ${info.fechaAltaEstimada || 'Próximamente'}).\n\n¿Deseas otorgar el Alta Médica anticipada bajo tu responsabilidad?`,
-      () => darAltaMedica(nombre, true)
+      () => darAltaMedica(nombre, true, catTarget)
     );
   }
+
+  if (!Array.isArray(catObj.historialAltas)) catObj.historialAltas = [];
+  catObj.historialAltas.unshift({
+    nombre,
+    categoria: catTarget,
+    tipo: info.tipo || '',
+    origen: info.origen || '',
+    fechaInicio: info.fechaInicio || '',
+    fechaAlta: new Date().toISOString().split('T')[0],
+    autorAlta: (currentProfile && currentProfile.nombre) || 'Departamento Médico'
+  });
+  if (catObj.historialAltas.length > 40) catObj.historialAltas = catObj.historialAltas.slice(0, 40);
 
   delete catObj.lesiones[nombre];
   renderLesionesUI();
   renderAsistenciaUI();
+  if (typeof window._refrescarVistasMedicasYAdmin === 'function') {
+    window._refrescarVistasMedicasYAdmin();
+  }
   autoSaveLocal();
   await guardarFirebase();
-  mostrarNotificacionApp('Alta Médica Otorgada', `✅ ${nombre} ha recibido el Alta Médica y vuelve a estar disponible.`);
+  mostrarNotificacionApp('Alta Médica Otorgada', `✅ ${nombre} (${catTarget}) ha recibido el Alta Médica y vuelve a estar disponible.`);
 }
 
-window._darAltaMedica = (n) => darAltaMedica(n);
+window._darAltaMedica = (n, cat = null) => darAltaMedica(n, false, cat);
+window._abrirModalLesion = (n, opts = {}) => abrirModalLesion(n, opts);
 
 export function borrarAsistencia() {
   mostrarConfirmacionApp(

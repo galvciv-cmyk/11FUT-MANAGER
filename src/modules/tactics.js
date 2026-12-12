@@ -1841,6 +1841,7 @@ export function abrirModalJugador(eq, idx, cat) {
   
   const disponibles = pool.filter(n => n && !ocupados.has(n));
 
+  const lesionesCat = (categoriasData && perfil.categoriaActiva && categoriasData[perfil.categoriaActiva]?.lesiones) || {};
   let html = `<div class="modal-title">⚽ SELECCIONAR TITULAR</div>`;
   html += `<div style="display:flex;flex-direction:column;gap:6px;">`;
 
@@ -1858,7 +1859,8 @@ export function abrirModalJugador(eq, idx, cat) {
   } else {
     disponibles.forEach(n => {
       const esElMismo = n === jugadorActualEnSlot;
-      html += `<button class="btn ${esElMismo ? 'btn-gold' : 'btn-gray'}" style="text-align:left;padding:10px;" onclick="window._seleccionarTitular('${n}')">${n} ${esElMismo ? '✓ (ACTUAL)' : ''}</button>`;
+      const badgeLes = lesionesCat[n] ? `<span style="float:right;font-size:10px;background:rgba(168,85,247,0.22);color:#e9d5ff;border:1px solid rgba(168,85,247,0.45);padding:1px 6px;border-radius:6px;font-weight:800;">🏥 Lesionado</span>` : '';
+      html += `<button class="btn ${esElMismo ? 'btn-gold' : 'btn-gray'}" style="text-align:left;padding:10px;" onclick="window._seleccionarTitular('${n}')">${n} ${esElMismo ? '✓ (ACTUAL)' : ''}${badgeLes}</button>`;
     });
   }
 
@@ -1902,6 +1904,7 @@ export function abrirModalSuplente(eq, idx) {
   const todosLos25 = [...new Set([...plantel.por, ...plantel.def, ...plantel.med, ...plantel.del])];
   const disponibles = todosLos25.filter(n => n && !ocupados.has(n));
 
+  const lesionesCat = (categoriasData && perfil.categoriaActiva && categoriasData[perfil.categoriaActiva]?.lesiones) || {};
   let html = `<div class="modal-title">🔄 SELECCIONAR SUPLENTE</div>`;
   html += `<div style="display:flex;flex-direction:column;gap:6px;">`;
 
@@ -1919,7 +1922,8 @@ export function abrirModalSuplente(eq, idx) {
   } else {
     disponibles.forEach(n => {
       const esElMismo = n === suplenteActualEnSlot;
-      html += `<button class="btn ${esElMismo ? 'btn-gold' : 'btn-gray'}" style="text-align:left;padding:10px;" onclick="window._seleccionarSuplente('${n}')">${n} ${esElMismo ? '✓ (ACTUAL)' : ''}</button>`;
+      const badgeLes = lesionesCat[n] ? `<span style="float:right;font-size:10px;background:rgba(168,85,247,0.22);color:#e9d5ff;border:1px solid rgba(168,85,247,0.45);padding:1px 6px;border-radius:6px;font-weight:800;">🏥 Lesionado</span>` : '';
+      html += `<button class="btn ${esElMismo ? 'btn-gold' : 'btn-gray'}" style="text-align:left;padding:10px;" onclick="window._seleccionarSuplente('${n}')">${n} ${esElMismo ? '✓ (ACTUAL)' : ''}${badgeLes}</button>`;
     });
   }
 

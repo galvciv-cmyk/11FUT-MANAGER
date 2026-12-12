@@ -98,6 +98,7 @@
     html.is-superadmin-mode #s5,
     html.is-superadmin-mode #s6,
     html.is-superadmin-mode #s7,
+    html.is-superadmin-mode #s9,
     html.is-superadmin-mode #public-profile-screen,
     html.is-superadmin-mode #modal-onboarding-wizard,
     html.is-superadmin-mode #profile-selector-overlay,
@@ -515,10 +516,22 @@
           <div class="nav-horizontal-item" data-tab="6" id="tab-6">🏋️‍♂️ ENTRENAMIENTOS</div>
           <div class="nav-horizontal-item" data-tab="7" id="tab-7"
             style="display:none;background:rgba(255,215,0,0.15);color:var(--oro);font-weight:700;">PANEL ADMIN</div>
+          <div class="nav-horizontal-item" data-tab="9" id="tab-9"
+            style="display:none;background:rgba(168,85,247,0.18);color:#e9d5ff;border:1px solid rgba(168,85,247,0.45);font-weight:800;">🏥 FISIOTERAPIA</div>
           <div class="nav-horizontal-item" data-tab="8" id="tab-8"
             style="display:none;background:rgba(212,175,55,0.25);color:var(--oro);border:1px solid var(--oro);font-weight:900;">
             SÚPER ADMIN</div>
         </div>
+      </div>
+
+      <!-- BANNER DE DIRECTRIZ / COMUNICADO DEL DIRECTOR DEPORTIVO PARA ENTRENADORES -->
+      <div id="banner-comunicado-admin"
+        style="display:none;background:linear-gradient(90deg, rgba(212,175,55,0.18) 0%, rgba(15,23,42,0.95) 100%);border-bottom:1px solid rgba(212,175,55,0.45);padding:9px 16px;font-size:12px;color:#f8fafc;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;">
+          <span style="background:var(--oro);color:#000;font-size:10px;font-weight:900;padding:2px 7px;border-radius:6px;letter-spacing:0.5px;white-space:nowrap;">📢 DIRECCIÓN DEPORTIVA</span>
+          <span id="banner-comunicado-admin-texto" style="font-weight:600;color:#f1f5f9;line-height:1.35;"></span>
+        </div>
+        <span id="banner-comunicado-admin-fecha" style="font-size:10px;color:#94a3b8;font-weight:700;"></span>
       </div>
 
       <!-- BANNER DE RENOVACIÓN DE MEMBRESÍA (CUENTA REGRESIVA 7 DÍAS) -->
@@ -1585,28 +1598,37 @@
       <div id="super-admin-content" style="padding:16px;"></div>
     </div>
 
+    <!-- SECCIÓN 9: CENTRAL CLÍNICA DE FISIOTERAPIA Y ENFERMERÍA -->
+    <div id="s9" class="seccion">
+      <div id="physio-portal-container"></div>
+    </div>
 
-    <!-- MODAL PARTE MÉDICO -->
-    <div class="modal-overlay" id="modal-injury-report" style="display:none;">
-      <div class="modal-body" style="max-width:440px;width:90%;padding:20px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:900;color:#e1bee7;margin:0;">
-            🏥 PARTE MÉDICO: <span id="injury-player-name">JUGADOR</span></h3>
-          <button onclick="document.getElementById('modal-injury-report').style.display='none';"
+
+    <!-- MODAL PARTE MÉDICO (CON COLA SECUENCIAL PARA MÚLTIPLES LESIONADOS) -->
+    <div class="modal-overlay" id="modal-injury-report" style="display:none;z-index:10030;">
+      <div class="modal-body" style="max-width:460px;width:92%;padding:20px;border:1px solid rgba(168,85,247,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;">
+          <div>
+            <div id="injury-queue-badge" style="display:none;font-size:10.5px;font-weight:900;color:#f0abfc;background:rgba(168,85,247,0.2);border:1px solid rgba(168,85,247,0.45);padding:2px 8px;border-radius:10px;margin-bottom:6px;width:fit-content;"></div>
+            <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:900;color:#e1bee7;margin:0;">
+              🏥 PARTE MÉDICO: <span id="injury-player-name">JUGADOR</span></h3>
+          </div>
+          <button type="button" onclick="window._cerrarOSaltarParteMedico ? window._cerrarOSaltarParteMedico() : (document.getElementById('modal-injury-report').style.display='none');"
+            title="Cerrar o pasar al siguiente lesionado en cola"
             style="background:none;border:none;color:#aaa;font-size:20px;cursor:pointer;">❌</button>
         </div>
-        <label style="font-size:12px;color:#aaa;">Tipo de Lesión:</label>
+        <label style="font-size:12px;color:#aaa;">Tipo de Lesión / Diagnóstico Inicial:</label>
         <input type="text" id="injury-type-input" placeholder="ej. Esguince de tobillo, Sobrecarga muscular"
           style="margin-bottom:10px;">
 
-        <label style="font-size:12px;color:#aaa;">Tiempo Estimado de Baja:</label>
-        <input type="text" id="injury-time-input" placeholder="ej. 7 días, 2 semanas" style="margin-bottom:10px;">
+        <label style="font-size:12px;color:#aaa;">Tiempo Estimado de Baja (días):</label>
+        <input type="text" id="injury-time-input" placeholder="ej. 7 días, 14 días" style="margin-bottom:10px;">
 
-        <label style="font-size:12px;color:#aaa;">Observaciones / Notas:</label>
+        <label style="font-size:12px;color:#aaa;">Observaciones / Tratamiento Inicial:</label>
         <textarea id="injury-notes-input" placeholder="ej. En reposo e inflamación reducida. Tratamiento con hielo."
           style="height:60px;margin-bottom:14px;"></textarea>
 
-        <button class="btn" id="btn-save-medical-report" style="background:#9c27b0;color:#fff;">💾 GUARDAR PARTE
+        <button class="btn" id="btn-save-medical-report" style="background:#9c27b0;color:#fff;font-weight:900;">💾 GUARDAR PARTE
           MÉDICO</button>
       </div>
     </div>
@@ -1618,7 +1640,7 @@
           style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid #222;padding-bottom:10px;">
           <div style="font-size:12px;font-weight:800;color:var(--verde-campo);" id="pasar-lista-step-counter">JUGADOR 1
             DE 10</div>
-          <button onclick="document.getElementById('modal-pasar-lista-wizard').style.display='none';"
+          <button type="button" onclick="window._cerrarWizardPasarLista ? window._cerrarWizardPasarLista() : (document.getElementById('modal-pasar-lista-wizard').style.display='none');"
             style="background:none;border:none;color:#aaa;font-size:20px;cursor:pointer;">❌</button>
         </div>
 

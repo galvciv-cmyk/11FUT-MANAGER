@@ -1,6 +1,6 @@
 import { db } from "../services/firebase.js";
 import { collection, getDocs, doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
-import { isSuperAdmin, perfil, autoSaveLocal, SUPER_ADMIN_EMAIL, DIAS_PRUEBA_DEFECTO, obtenerPlanPorDTs } from "./state.js";
+import { isSuperAdmin, perfil, autoSaveLocal, SUPER_ADMIN_EMAIL, DIAS_PRUEBA_DEFECTO, obtenerPlanPorDTs, TABLA_PLANES_SAAS } from "./state.js";
 import { mostrarConfirmacionApp, mostrarToastRapido, mostrarPromptModal, mostrarNotificacionApp, cerrarSesion } from "./config.js";
 
 import { subirImagenCloudinary } from "../services/cloudinary.js";
@@ -654,8 +654,13 @@ function renderTarjetaClubHTML(c) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:rgba(8,12,18,0.5);padding:10px 14px;border-radius:10px;font-size:11px;color:#ccc;border:1px solid rgba(255,255,255,0.06);">
         <div>WhatsApp: <span style="color:#fff;font-weight:700;">${wa}</span></div>
-        <div style="display:flex;gap:14px;align-items:center;">
-          <span style="color:var(--oro);font-weight:800;background:rgba(212,175,55,0.12);padding:2px 8px;border-radius:6px;" title="${obtenerPlanPorDTs(maxP <= 1 ? 1 : maxP - 1).nombre}">${obtenerPlanPorDTs(maxP <= 1 ? 1 : maxP - 1).nombre} ($${obtenerPlanPorDTs(maxP <= 1 ? 1 : maxP - 1).mensual}/m)</span>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+          ${(() => {
+            const dtsPlan = maxP <= 1 ? 1 : (maxP - 1);
+            const planInfo = obtenerPlanPorDTs(dtsPlan);
+            const labelPlan = dtsPlan > 8 ? `Plan Institucional (${dtsPlan} DTs)` : `${planInfo.nombre} ($${planInfo.mensual}/m)`;
+            return `<span style="color:var(--oro);font-weight:800;background:rgba(212,175,55,0.12);padding:2px 8px;border-radius:6px;">${labelPlan}</span>`;
+          })()}
           <span>Vence: ${esMaster ? 'Vitalicio (Infinito)' : (isNaN(fechaExp.getTime()) ? 'Pendiente' : fechaExp.toLocaleDateString())}</span>
         </div>
       </div>
@@ -669,6 +674,7 @@ function renderTarjetaClubHTML(c) {
           <button class="btn btn-green" onclick="window._aprobarMembresiaDirecta('${c.id}', '${email}', '${wa}', '${clubNombre}', '${c.uid || ''}', '${fechaVencSafe}')" style="font-size:11px;padding:9px;font-weight:900;justify-content:center;background:rgba(46,204,113,0.16);border:1px solid #2ecc71;color:#2ecc71;backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(46,204,113,0.2);">APROBAR (30D)</button>
           <button class="btn btn-green" onclick="window._activarPruebaDirecta('${c.id}', '${email}', '${wa}', '${clubNombre}', '${c.uid || ''}', '${fechaVencSafe}')" style="font-size:11px;padding:9px;font-weight:900;justify-content:center;background:rgba(52,152,219,0.16);border:1px solid #3498db;color:#3498db;backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(52,152,219,0.2);">PRUEBA (7D)</button>
           <button class="btn btn-gold" onclick="window._regalarDiasDirecto('${c.id}', '${email}', '${wa}', '${clubNombre}', '${c.uid || ''}', '${fechaVencSafe}')" style="font-size:11px;padding:9px;font-weight:900;justify-content:center;background:rgba(212,175,55,0.16);border:1px solid var(--oro);color:var(--oro);backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(212,175,55,0.2);">+DÍAS</button>
+          <button class="btn btn-gold" onclick="window._cambiarPlanClubDirecto('${c.id}', '${email}', '${clubNombre}', '${c.uid || ''}', ${maxP})" style="font-size:11px;padding:9px;font-weight:900;justify-content:center;background:rgba(168,85,247,0.16);border:1px solid #a855f7;color:#e9d5ff;backdrop-filter:blur(8px);">📋 PLAN</button>
           <button class="btn btn-gray" onclick="window._chatWhatsAppDirecto('${wa}', '${clubNombre}')" style="font-size:11px;padding:9px;font-weight:800;justify-content:center;background:rgba(37,211,102,0.12);border:1px solid #25d366;color:#25d366;backdrop-filter:blur(8px);">CHAT WA</button>
           <button class="btn btn-gray" onclick="window._suspenderClubDirecto('${c.id}', '${email}', '${c.uid || ''}')" style="font-size:11px;padding:9px;font-weight:800;color:var(--rojo);justify-content:center;background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.35);backdrop-filter:blur(8px);">SUSPENDER</button>
           <button class="btn btn-red" onclick="window._eliminarClubDirecto('${c.id}', '${clubNombre}', '${c.uid || ''}', '${email}')" style="font-size:11px;padding:9px;font-weight:900;justify-content:center;background:rgba(231,76,60,0.24);border:1px solid #e74c3c;color:#fff;backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(231,76,60,0.25);">BORRAR</button>
@@ -782,7 +788,7 @@ async function renderSubtabPagos(container) {
                   <button onclick="window._rechazarPagoReportado('${p.id}', '${p.clubNombre}', '${p.clubWhatsapp}')" class="btn" style="font-size:11px;padding:9px 14px;font-weight:900;width:auto;background:rgba(231,76,60,0.16);border:1px solid #e74c3c;color:#e74c3c;backdrop-filter:blur(8px);border-radius:8px;cursor:pointer;box-shadow:0 4px 12px rgba(231,76,60,0.2);">
                     RECHAZAR
                   </button>
-                  <button onclick="window._abrirModalConciliacionPago('${p.id}', '${p.referencia}', '${p.clubNombre}', '${p.monto}', '${p.moneda}', '${p.clubId || p.clubEmail}', '${p.clubWhatsapp}')" class="btn" style="font-size:12px;padding:9px 18px;font-weight:900;width:auto;background:rgba(212,175,55,0.18);border:1px solid var(--oro);color:var(--oro);backdrop-filter:blur(8px);border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(212,175,55,0.25);">
+                  <button onclick="window._abrirModalConciliacionPago('${p.id}', '${p.referencia}', '${p.clubNombre}', '${p.monto}', '${p.moneda}', '${p.clubId || p.clubEmail}', '${p.clubWhatsapp}', ${parseInt(p.dts, 10) || 1}, '${(p.ciclo || 'MENSUAL').toUpperCase()}')" class="btn" style="font-size:12px;padding:9px 18px;font-weight:900;width:auto;background:rgba(212,175,55,0.18);border:1px solid var(--oro);color:var(--oro);backdrop-filter:blur(8px);border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(212,175,55,0.25);">
                     VERIFICAR Y CONCILIAR (4 DÍGITOS)
                   </button>
                 </div>
@@ -1112,10 +1118,15 @@ function renderSubtabCuentasCobro(container) {
 // ════════════════════════════════════════════════════════════════
 // MODAL DE CONCILIACIÓN CON 4 DÍGITOS (SÚPER ADMIN)
 // ════════════════════════════════════════════════════════════════
-window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, moneda, targetUserKey, clubWA) => {
+window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, moneda, targetUserKey, clubWA, planDts = 1, planCiclo = 'MENSUAL') => {
   const modal = document.getElementById('modal');
   const modalContent = document.getElementById('modal-content');
   if (!modal || !modalContent) return;
+  const dtsNum = Math.max(1, parseInt(planDts, 10) || 1);
+  const esAnual = String(planCiclo || '').toUpperCase() === 'ANUAL';
+  const diasActivar = esAnual ? 365 : 30;
+  const planObj = obtenerPlanPorDTs(dtsNum);
+  const nuevoMaxPerfiles = dtsNum <= 1 ? 1 : (dtsNum + 1);
 
   modalContent.innerHTML = `
     <div class="modal-title" style="letter-spacing:1px;font-family:'Barlow Condensed',sans-serif;font-size:22px;color:var(--oro);">
@@ -1123,6 +1134,10 @@ window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, mo
     </div>
     
     <div class="liquid-glass-subtle" style="margin-bottom:14px;padding:14px;border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:12px;color:#aaa;">Plan Reportado:</span>
+        <span style="font-size:12.5px;font-weight:900;color:var(--oro);">${planObj.nombre} (${dtsNum} DT${dtsNum > 1 ? 's' : ''} • ${esAnual ? 'ANUAL 365d' : 'MENSUAL 30d'})</span>
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <span style="font-size:12px;color:#aaa;">Monto a Conciliar:</span>
         <span style="font-size:18px;font-weight:900;color:#2ecc71;">${monto} ${moneda}</span>
@@ -1186,7 +1201,7 @@ window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, mo
     modal.style.display = 'none';
     mostrarToastRapido('Conciliando...', 'Actualizando membresía y registrando ingreso...', true);
 
-    const dias = 30;
+    const dias = diasActivar;
     const nuevaFecha = new Date(Date.now() + dias * 24 * 60 * 60 * 1000).toISOString();
     const refConfirmada = inputRef.value.trim();
 
@@ -1208,10 +1223,12 @@ window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, mo
       fecha: new Date().toISOString()
     }).catch(() => {});
 
-    // 3. Activar membresía en el club
+    // 3. Activar membresía y actualizar maxPerfiles / plan en el club
     const payload = {
       estadoCuenta: 'ACTIVO',
       fechaVencimiento: nuevaFecha,
+      maxPerfiles: nuevoMaxPerfiles,
+      planTipo: esAnual ? 'ANUAL' : 'MENSUAL',
       club: clubNombre,
       updatedAt: new Date().toISOString()
     };
@@ -1230,11 +1247,11 @@ window._abrirModalConciliacionPago = (pagoId, refEsperada, clubNombre, monto, mo
     // 4. Notificación WhatsApp al cliente
     const waClean = (clubWA || '').toString().replace(/\D/g, '');
     if (waClean) {
-      const msg = encodeURIComponent(`¡Hola ${clubNombre}! 🎉 Confirmamos la recepción de tu pago (${monto} ${moneda}, Ref: ...${refConfirmada}). Tu membresía en 11FUT MANAGER ha sido ACTIVADA exitosamente hasta el ${new Date(nuevaFecha).toLocaleDateString()}. ¡A disfrutar de todas las herramientas! ⚽🏆`);
+      const msg = encodeURIComponent(`¡Hola ${clubNombre}! 🎉 Confirmamos la recepción de tu pago (${monto} ${moneda}, Ref: ...${refConfirmada}). Tu membresía (${planObj.nombre}) en 11FUT MANAGER ha sido ACTIVADA exitosamente hasta el ${new Date(nuevaFecha).toLocaleDateString()}. ¡A disfrutar de todas las herramientas! ⚽🏆`);
       window.open(`https://wa.me/${waClean}?text=${msg}`, '_blank');
     }
 
-    mostrarToastRapido('Membresía Activada', `🟢 ${clubNombre} activado por 30 días.`, true);
+    mostrarToastRapido('Membresía Activada', `🟢 ${clubNombre} activado (${planObj.nombre}, ${dias} días).`, true);
     renderSuperAdminDashboard();
   });
 };
@@ -1325,6 +1342,73 @@ function calcularNuevaFechaVencimiento(currentFechaExp, inputDiasOrDays, default
 
   return targetDate.toISOString();
 }
+
+window._cambiarPlanClubDirecto = (pubDocId, email, clubNombre, uid, currentMaxP = 1) => {
+  const modal = document.getElementById('modal');
+  const modalContent = document.getElementById('modal-content');
+  if (!modal || !modalContent) return;
+
+  const currentDts = currentMaxP <= 1 ? 1 : (currentMaxP - 1);
+  modalContent.innerHTML = `
+    <div class="modal-title" style="color:var(--oro);">📋 CAMBIAR PLAN / CUPOS DE ${clubNombre}</div>
+    <div class="card" style="margin:0;">
+      <label style="font-size:11.5px;color:var(--oro);font-weight:800;display:block;margin-bottom:6px;">Selecciona un Plan Estándar:</label>
+      <select id="sa-select-plan-dts" style="margin-bottom:10px;">
+        ${TABLA_PLANES_SAAS.map(pl => `
+          <option value="${pl.dts}" ${pl.dts === currentDts ? 'selected' : ''}>${pl.nombre} (${pl.dts} DT${pl.dts > 1 ? 's' : ''}${pl.fisio ? ' + Fisioterapia' : ''} — $${pl.mensual}/m)</option>
+        `).join('')}
+        <option value="__custom__" ${currentDts > 8 ? 'selected' : ''}>🏢 Academia Personalizada (+8 DTs)</option>
+      </select>
+
+      <div id="sa-custom-dts-wrap" style="display:${currentDts > 8 ? 'block' : 'none'};margin-bottom:10px;">
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:4px;">Cantidad total de Entrenadores (DTs) permitidos:</label>
+        <input type="number" id="sa-custom-dts-num" value="${currentDts > 8 ? currentDts : 12}" min="9" max="100" style="margin-bottom:0;">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+        <button type="button" id="sa-btn-save-plan-club" class="btn btn-green">💾 GUARDAR PLAN</button>
+        <button type="button" class="btn btn-gray" onclick="document.getElementById('modal').style.display='none'">CANCELAR</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = 'flex';
+
+  const selPlan = document.getElementById('sa-select-plan-dts');
+  const wrapCustom = document.getElementById('sa-custom-dts-wrap');
+  if (selPlan && wrapCustom) {
+    selPlan.onchange = () => {
+      wrapCustom.style.display = selPlan.value === '__custom__' ? 'block' : 'none';
+    };
+  }
+
+  document.getElementById('sa-btn-save-plan-club')?.addEventListener('click', async () => {
+    let dtsElegidos = selPlan?.value === '__custom__'
+      ? Math.max(9, parseInt(document.getElementById('sa-custom-dts-num')?.value, 10) || 10)
+      : (parseInt(selPlan?.value, 10) || 1);
+
+    const nuevoMaxP = dtsElegidos <= 1 ? 1 : (dtsElegidos + 1);
+    const payload = { maxPerfiles: nuevoMaxP, updatedAt: new Date().toISOString() };
+    const targetUid = uid || (pubDocId ? pubDocId.replace('usr_', '') : '');
+    const emailKey = (email || '').replace(/[@.]/g, '_');
+
+    const proms = [];
+    if (targetUid) {
+      proms.push(setDoc(doc(db, 'usuarios', targetUid), { perfil: payload }, { merge: true }).catch(() => {}));
+      proms.push(setDoc(doc(db, 'publicos', `usr_${targetUid}`), payload, { merge: true }).catch(() => {}));
+    }
+    if (pubDocId && pubDocId !== `usr_${targetUid}`) {
+      proms.push(setDoc(doc(db, 'publicos', pubDocId), payload, { merge: true }).catch(() => {}));
+    }
+    if (emailKey && emailKey !== pubDocId && emailKey !== `usr_${targetUid}`) {
+      proms.push(setDoc(doc(db, 'publicos', emailKey), payload, { merge: true }).catch(() => {}));
+    }
+    await Promise.all(proms);
+
+    modal.style.display = 'none';
+    mostrarToastRapido('Plan Actualizado', `✅ ${clubNombre} ahora tiene cupo para ${dtsElegidos} DT${dtsElegidos > 1 ? 's' : ''}.`, true);
+    renderSuperAdminDashboard();
+  });
+};
 
 window._aprobarMembresiaDirecta = async (pubDocId, email, wa, clubNombre, uid, currentFechaExp) => {
   const nuevaFecha = calcularNuevaFechaVencimiento(currentFechaExp, 30, 30);

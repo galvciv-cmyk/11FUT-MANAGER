@@ -1,4 +1,5 @@
-import { historial, updateHistorial, juegosProgramados, updateJuegosProgramados, stats, updateStats, perfil, autoSaveLocal, plantel } from "./state.js";
+import { historial, updateHistorial, juegosProgramados, updateJuegosProgramados, stats, updateStats, perfil, autoSaveLocal, plantel, isPublicViewActive } from "./state.js";
+import { registrarLesionDirecta, renderLesionesUI } from "./training.js";
 import { guardarFirebase } from "../services/firebase.js";
 import { renderStats } from "./stats.js";
 import { mostrarNotificacionApp, mostrarConfirmacionApp, mostrarToastRapido } from "./config.js";
@@ -743,6 +744,8 @@ export let partidoEnVivoState = {
   sustitucionesList: [],
   tarjetasAmarillasMap: {},
   tarjetasRojasMap: {},
+  lesionadosPartido: [],
+  notasPrivadas: '',
   titularesIniciales: [],
   convocadosList: []
 };
@@ -887,6 +890,8 @@ export function iniciarJuegoProgramado(id) {
     sustitucionesList: [],
     tarjetasAmarillasMap: {},
     tarjetasRojasMap: {},
+    lesionadosPartido: [],
+    notasPrivadas: '',
     titularesIniciales,
     convocadosList: convocados
   };
@@ -939,6 +944,8 @@ export function abrirNuevoPartidoForm() {
     sustitucionesList: [],
     tarjetasAmarillasMap: {},
     tarjetasRojasMap: {},
+    lesionadosPartido: [],
+    notasPrivadas: '',
     titularesIniciales,
     convocadosList: convocadosDefault
   };
@@ -1200,9 +1207,44 @@ export function renderConsolaPartidoVivo() {
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:12px;">
+      <div class="card" style="margin-bottom:10px;">
         <div class="card-title">🔄 SUSTITUCIONES Y CAMBIOS</div>
         <div style="font-size:12px;line-height:1.5;color:#eee;">${sustitucionesTxt}</div>
+      </div>
+
+      <!-- BITÁCORA INTERNA PRIVADA (SOLO CUERPO TÉCNICO, DIRECTIVA Y FISIOTERAPIA — NO APARECE EN PERFIL PÚBLICO NI WHATSAPP) -->
+      <div class="card" style="margin-bottom:12px;background:linear-gradient(145deg,#120d1d 0%,#0b0e16 100%);border:1px solid rgba(168,85,247,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;color:#e9d5ff;">🔒 BITÁCORA PRIVADA DEL PARTIDO</div>
+          <span style="font-size:9.5px;font-weight:800;color:#f0abfc;background:rgba(168,85,247,0.18);border:1px solid rgba(168,85,247,0.4);padding:2px 8px;border-radius:10px;">🔐 Confidencial • No sale en WhatsApp ni Perfil Público</span>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label style="font-size:11px;color:#d8b4fe;font-weight:800;">🏥 Jugadores Lesionados en este Juego (${(st.lesionadosPartido || []).length}):</label>
+            <button type="button" class="btn" onclick="window._abrirModalLesionPartidoLive()" style="width:auto;padding:5px 10px;font-size:10.5px;font-weight:900;background:rgba(168,85,247,0.22);border:1px solid #a855f7;color:#f3e8ff;">+ Marcar Jugador Lesionado</button>
+          </div>
+          ${(st.lesionadosPartido && st.lesionadosPartido.length > 0) ? `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              ${st.lesionadosPartido.map((les, lIdx) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#191127;border:1px solid rgba(168,85,247,0.35);border-radius:7px;padding:6px 10px;font-size:11.5px;">
+                  <div>
+                    <strong style="color:#f3e8ff;">🏥 ${escapeHTML(les.nombre)}</strong>
+                    ${les.min ? `<span style="color:var(--oro);font-weight:800;margin-left:4px;">(Min ${escapeHTML(String(les.min))}')</span>` : ''}
+                    <span style="color:#c4b5fd;"> — ${escapeHTML(les.tipo || 'Molestia muscular')} (${escapeHTML(String(les.dias || 7))} días)</span>
+                    ${les.notas ? `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">📝 ${escapeHTML(les.notas)}</div>` : ''}
+                  </div>
+                  <button type="button" onclick="window._quitarLesionadoPartidoLive(${lIdx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:13px;font-weight:900;" title="Quitar">✖</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div style="font-size:11px;color:#718096;">Sin lesionados reportados en este encuentro.</div>`}
+        </div>
+
+        <div>
+          <label for="live-notas-privadas" style="font-size:11px;color:var(--oro);font-weight:800;display:block;margin-bottom:4px;">📝 Observaciones Privadas (Directiva y Cuerpo Técnico):</label>
+          <textarea id="live-notas-privadas" rows="3" placeholder="Análisis táctico interno, aspectos a mejorar, rendimiento individual, arbitraje... (Solo visible internamente en el club)" oninput="window._actualizarLiveNotasPrivadas(this.value)" style="margin-bottom:0;background:#090c13;border:1px solid #2b3548;color:#f1f5f9;font-size:12px;">${escapeHTML(st.notasPrivadas || '')}</textarea>
+        </div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -1255,6 +1297,92 @@ window._actualizarLiveFecha = (val) => {
 window._actualizarLiveDuracion = (val) => {
   partidoEnVivoState.duracionMin = Math.max(1, parseInt(val, 10) || 30);
   _refrescarMetaHeaderSinPerderFoco();
+};
+
+window._actualizarLiveNotasPrivadas = (val) => {
+  partidoEnVivoState.notasPrivadas = val || '';
+};
+
+window._abrirModalLesionPartidoLive = () => {
+  const modal = document.getElementById('modal');
+  const modalContent = document.getElementById('modal-content');
+  if (!modal || !modalContent) return;
+
+  const st = partidoEnVivoState;
+  const todosPlantel = [...(plantel.por || []), ...(plantel.def || []), ...(plantel.med || []), ...(plantel.del || [])];
+  const candidatos = [...new Set([...(st.convocadosList || []), ...todosPlantel])].filter(Boolean);
+
+  if (!candidatos.length) {
+    mostrarNotificacionApp('Sin Jugadores', 'Registra primero jugadores en el plantel para marcar un parte médico.', false);
+    return;
+  }
+
+  modalContent.innerHTML = `
+    <div class="modal-title" style="color:#e9d5ff;">🏥 MARCAR JUGADOR LESIONADO EN PARTIDO (PRIVADO)</div>
+    <div class="card" style="margin:0;">
+      <div style="font-size:11px;color:#c4b5fd;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);border-radius:8px;padding:8px 10px;margin-bottom:10px;">
+        🔐 Esta incidencia es <strong>100% privada</strong>: no aparecerá en el Perfil Público ni al compartir en WhatsApp, y se enviará automáticamente a <strong>Fisioterapia / Enfermería</strong> y al <strong>Panel Admin</strong>.
+      </div>
+
+      <label style="font-size:11px;color:var(--oro);font-weight:800;display:block;margin-bottom:4px;">⚽ Jugador Afectado:</label>
+      <select id="live-lesion-jugador" style="margin-bottom:10px;">
+        ${candidatos.map(n => `<option value="${escapeHTML(n)}">${escapeHTML(getDorsalJugador(n))}${escapeHTML(n)}</option>`).join('')}
+      </select>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div>
+          <label style="font-size:11px;color:#aaa;font-weight:700;display:block;margin-bottom:4px;">⏱️ Minuto (opcional):</label>
+          <input type="number" id="live-lesion-min" placeholder="ej. 38" min="1" max="130" style="margin-bottom:0;">
+        </div>
+        <div>
+          <label style="font-size:11px;color:#aaa;font-weight:700;display:block;margin-bottom:4px;">📅 Días estimados baja:</label>
+          <input type="number" id="live-lesion-dias" value="7" min="1" max="365" style="margin-bottom:0;">
+        </div>
+      </div>
+
+      <label style="font-size:11px;color:#aaa;font-weight:700;display:block;margin-bottom:4px;">🩺 Tipo de Molestia / Lesión:</label>
+      <input type="text" id="live-lesion-tipo" placeholder="ej. Tirón isquiotibial, Golpe en tobillo, Contractura" style="margin-bottom:10px;">
+
+      <label style="font-size:11px;color:#aaa;font-weight:700;display:block;margin-bottom:4px;">📝 Observación para Fisioterapia / Directiva:</label>
+      <textarea id="live-lesion-notas" rows="2" placeholder="ej. Salió caminando con hielo local, evaluar ecografía..." style="margin-bottom:12px;"></textarea>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" class="btn" style="background:#9333ea;color:#fff;font-weight:900;" onclick="window._confirmarLesionPartidoLive()">🏥 AGREGAR PARTE</button>
+        <button type="button" class="btn btn-gray" onclick="document.getElementById('modal').style.display='none'">CANCELAR</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = 'flex';
+};
+
+window._confirmarLesionPartidoLive = () => {
+  const nombre = (document.getElementById('live-lesion-jugador')?.value || '').trim();
+  if (!nombre) return;
+  const min = parseInt(document.getElementById('live-lesion-min')?.value, 10) || null;
+  const dias = Math.max(1, parseInt(document.getElementById('live-lesion-dias')?.value, 10) || 7);
+  const tipo = (document.getElementById('live-lesion-tipo')?.value || '').trim() || 'Molestia en partido';
+  const notas = (document.getElementById('live-lesion-notas')?.value || '').trim();
+
+  if (!Array.isArray(partidoEnVivoState.lesionadosPartido)) {
+    partidoEnVivoState.lesionadosPartido = [];
+  }
+  const idxExistente = partidoEnVivoState.lesionadosPartido.findIndex(x => x.nombre === nombre);
+  const payload = { nombre, min, dias, tipo, notas };
+  if (idxExistente >= 0) {
+    partidoEnVivoState.lesionadosPartido[idxExistente] = payload;
+  } else {
+    partidoEnVivoState.lesionadosPartido.push(payload);
+  }
+
+  document.getElementById('modal').style.display = 'none';
+  renderConsolaPartidoVivo();
+  mostrarToastRapido('Incidencia Médica Añadida', `🏥 ${nombre} se enviará a Enfermería al guardar el partido.`);
+};
+
+window._quitarLesionadoPartidoLive = (idx) => {
+  if (!Array.isArray(partidoEnVivoState.lesionadosPartido)) return;
+  partidoEnVivoState.lesionadosPartido.splice(idx, 1);
+  renderConsolaPartidoVivo();
 };
 
 window._cancelarConsolaPartidoLive = () => {
@@ -1721,9 +1849,30 @@ window._finalizarYGuardarPartidoLive = async () => {
     sustituciones: st.sustitucionesList,
     golesRecibidosPor: st.golesRecibidosPorMap,
     rematesContraPor: st.rematesContraPorMap,
+    lesionadosPartido: Array.isArray(st.lesionadosPartido) ? [...st.lesionadosPartido] : [],
+    notasPrivadas: (st.notasPrivadas || '').trim(),
     titulares,
     participantes: st.convocadosList
   };
+
+  // Enviar lesionados del partido directamente a Enfermería / Fisioterapia de la categoría activa
+  if (nuevoPartido.lesionadosPartido.length > 0) {
+    nuevoPartido.lesionadosPartido.forEach(les => {
+      registrarLesionDirecta({
+        nombre: les.nombre,
+        categoria: perfil.categoriaActiva || 'Sub-14',
+        tipo: les.tipo || 'Lesión en partido',
+        diasEstimados: les.dias || 7,
+        notas: les.notas || '',
+        origen: `⚽ Partido vs ${rivalFinal}${les.min ? ` (Min ${les.min}')` : ''}`,
+        fechaInicio: st.fecha
+      });
+    });
+    renderLesionesUI();
+    if (typeof window._refrescarVistasMedicasYAdmin === 'function') {
+      window._refrescarVistasMedicasYAdmin();
+    }
+  }
 
   if (st.origenJuegoProgramadoId) {
     const idx = juegosProgramados.findIndex(j => j.id === st.origenJuegoProgramadoId);
@@ -1869,6 +2018,25 @@ export function renderPartidoCardHTML(h, { esPublico = false } = {}) {
   const outcome = obtenerResultadoPartido(h);
   const resClass = `resultado-${outcome} resultado-${h.res || outcome}`;
 
+  const ocultarPrivado = Boolean(
+    esPublico ||
+    isPublicViewActive ||
+    (typeof document !== 'undefined' && document.documentElement.classList.contains('is-public-mode'))
+  );
+  const notasInternas = !ocultarPrivado ? String(h.notasPrivadas || '').trim() : '';
+  const lesionadosInternos = (!ocultarPrivado && Array.isArray(h.lesionadosPartido)) ? h.lesionadosPartido : [];
+  const bloquePrivadoHTML = (!ocultarPrivado && (notasInternas || lesionadosInternos.length > 0)) ? `
+      <div class="partido-private-box" style="margin-bottom:10px;padding:9px 12px;border-radius:8px;background:rgba(88,28,135,0.16);border:1px dashed rgba(168,85,247,0.45);font-size:11.5px;">
+        <div style="font-size:10px;font-weight:900;color:#d8b4fe;margin-bottom:4px;letter-spacing:0.4px;">🔒 BITÁCORA PRIVADA (SOLO CUERPO TÉCNICO Y DIRECTIVA)</div>
+        ${lesionadosInternos.length > 0 ? `
+          <div style="color:#f3e8ff;margin-bottom:${notasInternas ? '5px' : '0'};">
+            <strong>🏥 Lesionados:</strong> ${lesionadosInternos.map(l => `${escapeHTML(l.nombre)}${l.min ? ` (${escapeHTML(String(l.min))}')` : ''} — ${escapeHTML(l.tipo || 'Molestia')}`).join(' • ')}
+          </div>
+        ` : ''}
+        ${notasInternas ? `<div style="color:#e2e8f0;line-height:1.45;white-space:pre-wrap;">📝 <strong>Notas:</strong> ${escapeHTML(notasInternas)}</div>` : ''}
+      </div>
+  ` : '';
+
   return `
     <div class="partido-item">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
@@ -1892,11 +2060,13 @@ export function renderPartidoCardHTML(h, { esPublico = false } = {}) {
         </div>
       </div>
 
+      ${bloquePrivadoHTML}
+
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-gold" style="font-size:11px;padding:8px 12px;width:auto;" onclick="window._abrirModalEstadisticasPartido('${escapeHTML(h.id)}')">📊 VER ESTADÍSTICAS DEL PARTIDO</button>
         <button class="btn btn-green" style="font-size:11px;padding:8px 12px;width:auto;" onclick="window._compartirPartidoWA('${escapeHTML(h.id)}', this)">📲 COMPARTIR POR WHATSAPP</button>
-        ${!esPublico ? `
-          <button class="btn btn-gray" style="font-size:11px;padding:8px 12px;width:auto;border-color:rgba(212,175,55,0.35);color:#e2e8f0;" onclick="window._abrirModalEditarPartidoHistorial('${escapeHTML(h.id)}')">✏️ Jornada / Rival</button>
+        ${!ocultarPrivado ? `
+          <button class="btn btn-gray" style="font-size:11px;padding:8px 12px;width:auto;border-color:rgba(212,175,55,0.35);color:#e2e8f0;" onclick="window._abrirModalEditarPartidoHistorial('${escapeHTML(h.id)}')">✏️ Editar / Notas</button>
           <button class="btn btn-gray" style="font-size:11px;padding:8px 12px;width:auto;" onclick="window._eliminarPartido('${escapeHTML(h.id)}')">🗑️ Borrar</button>
         ` : ''}
       </div>
@@ -1925,8 +2095,11 @@ export function abrirModalEditarPartidoHistorial(id, rivalPreseleccionado = '') 
     opcionesHTML += `<option value="${escapeHTML(r.nombre)}" ${isSel ? 'selected' : ''}>🛡️ ${escapeHTML(r.nombre)}</option>`;
   });
 
+  const todosPlantel = [...new Set([...(h.participantes || []), ...(plantel.por || []), ...(plantel.def || []), ...(plantel.med || []), ...(plantel.del || [])])].filter(Boolean);
+  const lesionadosActuales = Array.isArray(h.lesionadosPartido) ? h.lesionadosPartido : [];
+
   modalContent.innerHTML = `
-    <div class="modal-title">✏️ EDITAR JORNADA Y RIVAL DEL PARTIDO</div>
+    <div class="modal-title">✏️ EDITAR PARTIDO Y BITÁCORA PRIVADA</div>
     <div class="card" style="margin:0;">
       <label for="edit-hist-jornada" style="font-size:11px;color:var(--oro);font-weight:800;display:block;margin-bottom:4px;">📌 JORNADA / FASE:</label>
       <input type="text" id="edit-hist-jornada" value="${escapeHTML(h.jornada || '')}" placeholder="Escribe la jornada (ej. Jornada 5, Semifinal...)" style="margin-bottom:10px;">
@@ -1950,6 +2123,38 @@ export function abrirModalEditarPartidoHistorial(id, rivalPreseleccionado = '') 
         </div>
       </div>
 
+      <div style="border-top:1px solid #232a38;padding-top:10px;margin-bottom:12px;">
+        <div style="font-size:10.5px;color:#d8b4fe;font-weight:900;margin-bottom:6px;">🔒 BITÁCORA PRIVADA (SOLO CUERPO TÉCNICO, DIRECTIVA Y FISIOTERAPIA)</div>
+        <label for="edit-hist-notas" style="font-size:11px;color:var(--oro);font-weight:700;display:block;margin-bottom:4px;">📝 Observaciones Internas del Partido:</label>
+        <textarea id="edit-hist-notas" rows="3" placeholder="Notas tácticas, rendimiento, observaciones para directiva..." style="margin-bottom:10px;">${escapeHTML(h.notasPrivadas || '')}</textarea>
+
+        <label style="font-size:11px;color:#d8b4fe;font-weight:700;display:block;margin-bottom:4px;">🏥 Lesionados Reportados en este Juego:</label>
+        ${lesionadosActuales.length > 0 ? `
+          <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;">
+            ${lesionadosActuales.map((l, idx) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;background:#161024;border:1px solid rgba(168,85,247,0.35);border-radius:6px;padding:5px 8px;font-size:11px;">
+                <span style="color:#f3e8ff;">🏥 <b>${escapeHTML(l.nombre)}</b> — ${escapeHTML(l.tipo || 'Molestia')} (${escapeHTML(String(l.dias || 7))}d)</span>
+                <button type="button" onclick="window._eliminarLesionadoPartidoGuardado('${escapeHTML(h.id)}', ${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-weight:900;">✖</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div style="font-size:11px;color:#718096;margin-bottom:8px;">Ningún jugador marcado como lesionado en este encuentro.</div>`}
+
+        ${todosPlantel.length > 0 ? `
+          <div style="background:#11151f;border:1px solid #262f42;border-radius:8px;padding:8px;">
+            <div style="font-size:10px;color:#cbd5e1;font-weight:800;margin-bottom:6px;">➕ Añadir jugador lesionado a este partido:</div>
+            <div style="display:grid;grid-template-columns:1.2fr 1fr 70px;gap:6px;margin-bottom:6px;">
+              <select id="edit-hist-add-lesion-jug" style="margin-bottom:0;font-size:11.5px;padding:6px;">
+                <option value="">Seleccionar jugador...</option>
+                ${todosPlantel.map(n => `<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('')}
+              </select>
+              <input type="text" id="edit-hist-add-lesion-tipo" placeholder="Tipo de lesión" style="margin-bottom:0;font-size:11.5px;padding:6px;">
+              <input type="number" id="edit-hist-add-lesion-dias" value="7" min="1" placeholder="Días" style="margin-bottom:0;font-size:11.5px;padding:6px;">
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button type="button" class="btn btn-green" onclick="window._guardarEdicionPartidoHistorial('${escapeHTML(h.id)}')">💾 GUARDAR CAMBIOS</button>
         <button type="button" class="btn btn-gray" onclick="document.getElementById('modal').style.display='none'">CANCELAR</button>
@@ -1970,12 +2175,39 @@ window._guardarEdicionPartidoHistorial = async (id) => {
   const nuevoRival = (document.getElementById('edit-hist-rival')?.value || '').trim() || h.rival;
   const nuevoTorneo = (document.getElementById('edit-hist-torneo')?.value || '').trim() || h.torneo;
   const nuevaFecha = document.getElementById('edit-hist-fecha')?.value || h.fecha;
+  const nuevasNotas = (document.getElementById('edit-hist-notas')?.value || '').trim();
+  const addLesJug = (document.getElementById('edit-hist-add-lesion-jug')?.value || '').trim();
+  const addLesTipo = (document.getElementById('edit-hist-add-lesion-tipo')?.value || '').trim() || 'Lesión en partido';
+  const addLesDias = Math.max(1, parseInt(document.getElementById('edit-hist-add-lesion-dias')?.value, 10) || 7);
 
   h.jornada = nuevaJornada;
   h.rival = nuevoRival;
   h.rivalLogo = obtenerEscudoRival(nuevoRival, h.rivalLogo);
   h.torneo = nuevoTorneo;
   h.fecha = nuevaFecha;
+  h.notasPrivadas = nuevasNotas;
+
+  if (addLesJug) {
+    if (!Array.isArray(h.lesionadosPartido)) h.lesionadosPartido = [];
+    const exIdx = h.lesionadosPartido.findIndex(x => x.nombre === addLesJug);
+    const itemLes = { nombre: addLesJug, min: null, tipo: addLesTipo, dias: addLesDias, notas: '' };
+    if (exIdx >= 0) h.lesionadosPartido[exIdx] = itemLes;
+    else h.lesionadosPartido.push(itemLes);
+
+    registrarLesionDirecta({
+      nombre: addLesJug,
+      categoria: perfil.categoriaActiva || 'Sub-14',
+      tipo: addLesTipo,
+      diasEstimados: addLesDias,
+      notas: '',
+      origen: `⚽ Partido vs ${nuevoRival}`,
+      fechaInicio: nuevaFecha
+    });
+    renderLesionesUI();
+    if (typeof window._refrescarVistasMedicasYAdmin === 'function') {
+      window._refrescarVistasMedicasYAdmin();
+    }
+  }
 
   updateHistorial(historial);
   autoSaveLocal();
@@ -2068,9 +2300,23 @@ export function abrirModalEstadisticasPartido(id) {
   if (!modal || !modalContent) return;
 
   const cardHTML = generarTarjetaEstadisticasHTML(h);
+  const ocultarPrivado = Boolean(
+    isPublicViewActive ||
+    (typeof document !== 'undefined' && document.documentElement.classList.contains('is-public-mode'))
+  );
+  const notasInternas = !ocultarPrivado ? String(h.notasPrivadas || '').trim() : '';
+  const lesionadosInternos = (!ocultarPrivado && Array.isArray(h.lesionadosPartido)) ? h.lesionadosPartido : [];
+  const bloquePrivadoModalHTML = (!ocultarPrivado && (notasInternas || lesionadosInternos.length > 0)) ? `
+    <div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(88,28,135,0.18);border:1px dashed rgba(168,85,247,0.5);font-size:12px;">
+      <div style="font-size:10px;font-weight:900;color:#e9d5ff;margin-bottom:5px;">🔒 BITÁCORA PRIVADA (NO SE INCLUYE EN LA IMAGEN NI EN WHATSAPP)</div>
+      ${lesionadosInternos.length > 0 ? `<div style="color:#f3e8ff;margin-bottom:${notasInternas ? '6px' : '0'};">🏥 <b>Lesionados:</b> ${lesionadosInternos.map(l => `${escapeHTML(l.nombre)} (${escapeHTML(l.tipo || 'Molestia')}, ${escapeHTML(String(l.dias || 7))}d)`).join(' • ')}</div>` : ''}
+      ${notasInternas ? `<div style="color:#e2e8f0;white-space:pre-wrap;line-height:1.45;">📝 <b>Observaciones:</b> ${escapeHTML(notasInternas)}</div>` : ''}
+    </div>
+  ` : '';
 
   modalContent.innerHTML = `
     ${cardHTML}
+    ${bloquePrivadoModalHTML}
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-green" style="flex:1;min-width:170px;font-size:12px;padding:10px;" onclick="window._compartirPartidoWA('${escapeHTML(h.id)}', this)">📲 ENVIAR POR WHATSAPP</button>
       <button class="btn btn-blue" id="btn-descargar-match-stats" onclick="window._descargarEstadisticasPartidoPNG('${escapeHTML(h.id)}')" style="flex:1;min-width:170px;font-size:12px;padding:10px;">📸 DESCARGAR IMAGEN</button>
@@ -2132,6 +2378,17 @@ window._eliminarJuegoProgramado = (id) => {
 };
 
 window._abrirModalEstadisticasPartido = (id) => abrirModalEstadisticasPartido(id);
+
+window._eliminarLesionadoPartidoGuardado = async (id, idx) => {
+  const h = historial.find(p => p.id === id);
+  if (!h || !Array.isArray(h.lesionadosPartido)) return;
+  h.lesionadosPartido.splice(idx, 1);
+  updateHistorial(historial);
+  autoSaveLocal();
+  guardarFirebase().catch(() => {});
+  abrirModalEditarPartidoHistorial(id);
+  renderHistorial();
+};
 
 window._eliminarPartido = (id) => {
   mostrarConfirmacionApp('Eliminar Partido', '¿Estás seguro de eliminar este partido del historial?', async () => {

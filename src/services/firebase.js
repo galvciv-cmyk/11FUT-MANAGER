@@ -188,6 +188,31 @@ export async function guardarFirebase() {
           updatedAt: new Date().toISOString()
         };
 
+        // Garantizar privacidad absoluta: eliminar notas internas, partes médicos y directrices antes de publicar en 'publicos'
+        const _limpiarPartidosPub = (arr) => Array.isArray(arr) ? arr.map(m => {
+          if (!m || typeof m !== 'object') return m;
+          const cp = { ...m };
+          delete cp.notasPrivadas;
+          delete cp.lesionadosPartido;
+          return cp;
+        }) : [];
+        if (pubPayload.perfil && typeof pubPayload.perfil === 'object') {
+          delete pubPayload.perfil.comunicadoAdmin;
+        }
+        pubPayload.historial = sanitizarParaFirestore(_limpiarPartidosPub(historial));
+        if (categoriasData && typeof categoriasData === 'object') {
+          const catsPub = {};
+          Object.entries(categoriasData).forEach(([ck, cv]) => {
+            if (!cv || typeof cv !== 'object') { catsPub[ck] = cv; return; }
+            const cCopy = { ...cv };
+            delete cCopy.lesiones;
+            delete cCopy.historialAltas;
+            if (Array.isArray(cCopy.historial)) cCopy.historial = _limpiarPartidosPub(cCopy.historial);
+            catsPub[ck] = cCopy;
+          });
+          pubPayload.categoriasData = sanitizarParaFirestore(catsPub);
+        }
+
         const userKey = (auth && auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : pinHash;
         const pubKey = (auth && auth.currentUser && auth.currentUser.uid) ? `usr_${auth.currentUser.uid}` : (pinHash ? `usr_${pinHash}` : null);
 
