@@ -81,14 +81,14 @@ export const DIAS_PRUEBA_DEFECTO = 3;
  * Define DTs Activos, Panel Admin, Tarifas Mensual y Anual (2 meses gratis), y costo real por DT/mes.
  */
 export const TABLA_PLANES_SAAS = [
-  { dts: 1, admin: false, mensual: 5, anual: 50, costoRealDtMes: 5.00, nombre: 'Plan DT Individual', desc: 'Diseñado para entrenadores independientes o equipo único con gestión deportiva total.' },
-  { dts: 2, admin: true, mensual: 10, anual: 100, costoRealDtMes: 5.00, nombre: 'Plan Club 2 DTs', desc: 'Ideal para academias en crecimiento. Incluye Panel Director Deportivo de supervisión.' },
-  { dts: 3, admin: true, mensual: 14, anual: 140, costoRealDtMes: 4.66, nombre: 'Plan Club 3 DTs', desc: 'Coordinación completa de 3 categorías con panel administrativo centralizado.' },
-  { dts: 4, admin: true, mensual: 17, anual: 170, costoRealDtMes: 4.25, nombre: 'Plan Academia 4 DTs', desc: 'Gestión multiequipo profesional con acceso para 4 directores técnicos.' },
-  { dts: 5, admin: true, mensual: 20, anual: 200, costoRealDtMes: 4.00, nombre: 'Plan Academia 5 DTs', desc: 'Estructura integral para academias formativas medianas.' },
-  { dts: 6, admin: true, mensual: 23, anual: 230, costoRealDtMes: 3.83, nombre: 'Plan Club Elite 6 DTs', desc: 'Alto rendimiento multidepartamental con 6 categorías activas.' },
-  { dts: 7, admin: true, mensual: 26, anual: 260, costoRealDtMes: 3.71, nombre: 'Plan Club Elite 7 DTs', desc: 'Ecosistema integral para clubes de gran escala.' },
-  { dts: 8, admin: true, fisio: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Institución Máxima 8 DTs', desc: 'Capacidad máxima institucional con tarifa preferencial + Perfil Fisioterapia / Enfermería incluido.' },
+  { dts: 1, admin: false, fisio: false, gkCoach: false, mensual: 5, anual: 50, costoRealDtMes: 5.00, nombre: 'Plan DT Individual', desc: 'Diseñado para entrenadores independientes o equipo único con gestión deportiva total.' },
+  { dts: 2, admin: true, fisio: true, gkCoach: true, mensual: 10, anual: 100, costoRealDtMes: 5.00, nombre: 'Plan Club 2 DTs', desc: 'Ideal para academias en crecimiento. Incluye Panel Admin, Fisioterapia y Preparador de Porteros.' },
+  { dts: 3, admin: true, fisio: true, gkCoach: true, mensual: 14, anual: 140, costoRealDtMes: 4.66, nombre: 'Plan Club 3 DTs', desc: 'Coordinación de 3 categorías con Panel Admin, Fisioterapia y Preparador de Porteros.' },
+  { dts: 4, admin: true, fisio: true, gkCoach: true, mensual: 17, anual: 170, costoRealDtMes: 4.25, nombre: 'Plan Academia 4 DTs', desc: 'Gestión multiequipo con 4 DTs, Panel Admin, Fisioterapia y Preparador de Porteros.' },
+  { dts: 5, admin: true, fisio: true, gkCoach: true, mensual: 20, anual: 200, costoRealDtMes: 4.00, nombre: 'Plan Academia 5 DTs', desc: 'Estructura integral para academias medianas con Fisio y Preparador de Porteros.' },
+  { dts: 6, admin: true, fisio: true, gkCoach: true, mensual: 23, anual: 230, costoRealDtMes: 3.83, nombre: 'Plan Club Elite 6 DTs', desc: 'Alto rendimiento multidepartamental con 6 DTs, Fisio y Preparador de Porteros.' },
+  { dts: 7, admin: true, fisio: true, gkCoach: true, mensual: 26, anual: 260, costoRealDtMes: 3.71, nombre: 'Plan Club Elite 7 DTs', desc: 'Ecosistema integral para clubes de gran escala con Fisio y Preparador de Porteros.' },
+  { dts: 8, admin: true, fisio: true, gkCoach: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Institución Máxima 8 DTs', desc: 'Capacidad máxima institucional con tarifa preferencial + Fisioterapia y Preparador de Porteros incluidos.' },
 ];
 export const TABLA_SAAS_PLANES = TABLA_PLANES_SAAS;
 
@@ -97,17 +97,21 @@ export function obtenerPlanPorDTs(dts) {
   return TABLA_PLANES_SAAS.find(p => p.dts === count) || TABLA_PLANES_SAAS[0];
 }
 
-export function tienePlanFisioterapia(maxP = null) {
+export function tienePlanStaffEspecializado(maxP = null) {
   const cupo = parseInt(maxP !== null ? maxP : (perfil && perfil.maxPerfiles), 10) || 1;
-  return cupo >= 9;
+  return cupo >= 3;
 }
 
-export function asegurarPerfilFisioterapia() {
-  if (!perfil || !Array.isArray(perfil.profiles)) return false;
-  if (!tienePlanFisioterapia(perfil.maxPerfiles)) return false;
+export const tienePlanFisioterapia = tienePlanStaffEspecializado;
 
-  const existente = perfil.profiles.find(p => p && (p.rol === 'FISIO' || p.id === 'fisio'));
-  if (!existente) {
+export function asegurarPerfilesEspecializados() {
+  if (!perfil || !Array.isArray(perfil.profiles)) return false;
+  if (!tienePlanStaffEspecializado(perfil.maxPerfiles)) return false;
+
+  let modificado = false;
+
+  const fisio = perfil.profiles.find(p => p && (p.rol === 'FISIO' || p.id === 'fisio'));
+  if (!fisio) {
     perfil.profiles.push({
       id: 'fisio',
       nombre: 'Fisioterapia / Enfermería',
@@ -116,16 +120,38 @@ export function asegurarPerfilFisioterapia() {
       equipos: ['Todas las Categorías'],
       avatar: perfil.logo || DEFAULT_CLUB_LOGO_URL
     });
-    return true;
+    modificado = true;
   } else {
-    existente.rol = 'FISIO';
-    if (!existente.id) existente.id = 'fisio';
-    if (!Array.isArray(existente.equipos) || existente.equipos.length === 0) {
-      existente.equipos = ['Todas las Categorías'];
+    fisio.rol = 'FISIO';
+    if (!fisio.id) fisio.id = 'fisio';
+    if (!Array.isArray(fisio.equipos) || fisio.equipos.length === 0) {
+      fisio.equipos = ['Todas las Categorías'];
     }
   }
-  return false;
+
+  const gkCoach = perfil.profiles.find(p => p && (p.rol === 'GK_COACH' || p.id === 'gk_coach'));
+  if (!gkCoach) {
+    perfil.profiles.push({
+      id: 'gk_coach',
+      nombre: 'Preparador de Porteros',
+      rol: 'GK_COACH',
+      pin: '1234',
+      equipos: ['Todas las Categorías'],
+      avatar: perfil.logo || DEFAULT_CLUB_LOGO_URL
+    });
+    modificado = true;
+  } else {
+    gkCoach.rol = 'GK_COACH';
+    if (!gkCoach.id) gkCoach.id = 'gk_coach';
+    if (!Array.isArray(gkCoach.equipos) || gkCoach.equipos.length === 0) {
+      gkCoach.equipos = ['Todas las Categorías'];
+    }
+  }
+
+  return modificado;
 }
+
+export const asegurarPerfilFisioterapia = asegurarPerfilesEspecializados;
 
 /** Genera la fecha de vencimiento para un nuevo usuario (3 días desde ahora) */
 export function generarFechaVencimientoPrueba() {

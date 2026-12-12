@@ -138,7 +138,8 @@ describe('Panel Admin 4 Pestañas, Cola de Lesionados, Bitácora Privada y Fisio
 
   it('habilita automáticamente el perfil Fisioterapia / Enfermería en el Plan de 8 DTs y consolida lesionados del club', () => {
     expect(tienePlanFisioterapia(9)).toBe(true);
-    expect(tienePlanFisioterapia(5)).toBe(false);
+    expect(tienePlanFisioterapia(3)).toBe(true);
+    expect(tienePlanFisioterapia(1)).toBe(false);
 
     const agregado = asegurarPerfilFisioterapia();
     expect(agregado).toBe(true);

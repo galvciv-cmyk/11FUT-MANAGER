@@ -5,6 +5,7 @@
 import { perfil, categoriasData, plantel, setCategoriaActiva, autoSaveLocal, DEFAULT_PLANTEL, currentProfile } from './state.js';
 import { guardarFirebase } from '../services/firebase.js';
 import { mostrarNotificacionApp, mostrarConfirmacionApp } from './config.js';
+import { DOSSIER_DRILLS } from './drillsDossier.js';
 
 // BASE DE DATOS DE 70 EJERCICIOS (35 COMPETITIVOS + 35 FORMATIVOS)
 export const EJERCICIOS_DB = [
@@ -90,7 +91,8 @@ export const EJERCICIOS_DB = [
   { id: 'fis_c1', title: 'Circuito Intermitente Neuromuscular con Balón (RSA)', level: 'competitivo', cat: 'fisico', dur: '18 min', desc: 'Estaciones de alta intensidad en 12 segundos: Esprint 15m + Freno seco + Pase tenso + Pliometría en vallas de 30cm + Tiro a puerta bajo fatiga aeróbica.', rules: '1. Pausa de recuperación 1:3 entre pasadas. 2. Mantener la técnica limpia bajo fatiga.', materials: '🎒 6 Vallas Pliométricas (30cm), 8 Conos, 1 Portería, 6 Balones N°5, 1 Cronómetro' },
   { id: 'fis_c2', title: 'Resistencia Específica 1v1 Continuo con Transición', level: 'competitivo', cat: 'fisico', dur: '15 min', desc: 'Duelo 1v1 exhaustivo durante 45 segundos seguidos. Apenas el balón sale del rectángulo, el DT introduce otro balón inmediatamente para exigir resistencia anaeróbica láctica.', rules: '1. Exigencia anaeróbica máxima. 2. Mantener la intensidad defensiva sin faltas.', materials: '🎒 8 Conos de Perímetro, 10 Balones Oficiales N°5, 2 Petos, 1 Cronómetro' },
   { id: 'fis_c3', title: 'Fuerza Explosiva: Arrastre de Trineo / Liga + Esprint', level: 'competitivo', cat: 'fisico', dur: '15 min', desc: 'Carrera de 5 metros con resistencia de liga elástica sujetada por un compañero desde atrás + liberación del arnés para esprintar libremente 10 metros en velocidad pura.', rules: '1. Postura de zancada potente con tronco inclinado. 2. Transferencia a la aceleración limpia.', materials: '🎒 2 Ligas de Resistencia Elástica con Cinturón, 6 Conos de Marcación, 1 Cronómetro' },
-  { id: 'fis_c4', title: 'Frenado Excéntrico y Prevención de Isquiotibiales (Nordic Hamstring)', level: 'competitivo', cat: 'fisico', dur: '12 min', desc: 'Ejercicio nórdico preventivo de isquiotibiales de rodillas sobre colchoneta, frenando la caída del tronco hacia adelante mediante contracción excéntrica con asistencia del compañero sujetando tobillos.', rules: '1. Mantener la cadera extendida en todo momento. 2. 3 series de 5 repeticiones lentas.', materials: '🎒 4 Colchonetas de Protección, 1 Silbato' }
+  { id: 'fis_c4', title: 'Frenado Excéntrico y Prevención de Isquiotibiales (Nordic Hamstring)', level: 'competitivo', cat: 'fisico', dur: '12 min', desc: 'Ejercicio nórdico preventivo de isquiotibiales de rodillas sobre colchoneta, frenando la caída del tronco hacia adelante mediante contracción excéntrica con asistencia del compañero sujetando tobillos.', rules: '1. Mantener la cadera extendida en todo momento. 2. 3 series de 5 repeticiones lentas.', materials: '🎒 4 Colchonetas de Protección, 1 Silbato' },
+  ...DOSSIER_DRILLS
 ];
 
 // MAPEO DE NOMBRES Y BADGES DE CATEGORÍAS
@@ -101,7 +103,10 @@ const CAT_MAP = {
   tactica: { name: '🎯 Táctica & Posesión', color: '#4a90e2' },
   tecnica: { name: '⚽ Técnica & Remate', color: '#e65100' },
   abp: { name: '🛡️ Balón Parado (ABP)', color: '#9c27b0' },
-  fisico: { name: '🏃‍♂️ Físico, Coordinación & Psicomotricidad', color: '#00ab55' }
+  fisico: { name: '🏃‍♂️ Físico, Coordinación & Psicomotricidad', color: '#00ab55' },
+  automatismos: { name: '⚙️ Automatismos & Transiciones', color: '#f59e0b' },
+  rondos: { name: '🔄 Rondos & Líneas de Pase', color: '#a855f7' },
+  porteros: { name: '🧤 Porteros / Guardametas', color: '#38bdf8' }
 };
 
 let currentLevelFilter = 'all';
@@ -993,6 +998,64 @@ export function buildTacticalDiagramSVG(drillInput = 'tactica') {
       <circle cx="50" cy="50" r="5" fill="#00ab55"/>
       <circle cx="35" cy="62" r="4" fill="#ffd700"/><text x="35" y="64" font-size="3.5" font-weight="900" fill="#000" text-anchor="middle">SUJ</text>
       <path d="M 50 50 Q 80 40 110 58" fill="none" stroke="#50e3c2" stroke-width="2.5"/>
+    `;
+  }
+
+  // DIAGRAMAS PARA PORTEROS Y DOSSIER ACADEMIA CRACS
+  else if (cat === 'porteros') {
+    badgeText = `🧤 PORTEROS: ${title.toUpperCase().slice(0, 32)}`;
+    content = `
+      <rect x="150" y="25" width="40" height="50" fill="rgba(56,189,248,0.10)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+      <line x1="190" y1="36" x2="190" y2="64" stroke="#38bdf8" stroke-width="3.5"/>
+      <circle cx="176" cy="50" r="5.5" fill="#38bdf8"/><text x="176" y="52" font-size="4.5" font-weight="900" fill="#000" text-anchor="middle">GK</text>
+      <circle cx="115" cy="30" r="4.5" fill="#ffd700"/>
+      <circle cx="105" cy="50" r="4.5" fill="#ffd700"/>
+      <circle cx="115" cy="70" r="4.5" fill="#ffd700"/>
+      <path d="M 118 32 L 170 46" stroke="#ff5252" stroke-width="1.8" stroke-dasharray="3,2"/>
+      <path d="M 110 50 L 170 50" stroke="#ffd700" stroke-width="2"/>
+      <path d="M 118 68 L 170 54" stroke="#ff5252" stroke-width="1.8" stroke-dasharray="3,2"/>
+    `;
+  }
+  else if (cat === 'rondos') {
+    badgeText = `🔄 DOSSIER CRACS: ${title.toUpperCase().slice(0, 28)}`;
+    content = `
+      <circle cx="100" cy="50" r="34" fill="none" stroke="rgba(168,85,247,0.55)" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <circle cx="100" cy="16" r="4.5" fill="#a855f7"/>
+      <circle cx="132" cy="34" r="4.5" fill="#a855f7"/>
+      <circle cx="122" cy="76" r="4.5" fill="#a855f7"/>
+      <circle cx="78" cy="76" r="4.5" fill="#a855f7"/>
+      <circle cx="68" cy="34" r="4.5" fill="#a855f7"/>
+      <circle cx="94" cy="48" r="4.5" fill="#ff5252"/>
+      <circle cx="108" cy="54" r="4.5" fill="#ff5252"/>
+      <line x1="100" y1="16" x2="132" y2="34" stroke="#ffd700" stroke-width="1.6"/>
+      <line x1="132" y1="34" x2="78" y2="76" stroke="#ffd700" stroke-width="1.6" stroke-dasharray="3,2"/>
+    `;
+  }
+  else if (cat === 'automatismos') {
+    badgeText = `⚙️ DOSSIER CRACS: ${title.toUpperCase().slice(0, 28)}`;
+    content = `
+      <line x1="190" y1="36" x2="190" y2="64" stroke="#50e3c2" stroke-width="3"/>
+      <line x1="10" y1="36" x2="10" y2="64" stroke="#ff5252" stroke-width="3"/>
+      <circle cx="35" cy="50" r="4.5" fill="#f59e0b"/>
+      <circle cx="75" cy="25" r="4.5" fill="#f59e0b"/>
+      <circle cx="105" cy="50" r="4.5" fill="#f59e0b"/>
+      <circle cx="145" cy="72" r="4.5" fill="#f59e0b"/>
+      <path d="M 40 48 L 70 28 L 100 48 L 140 70" fill="none" stroke="#ffd700" stroke-width="1.8"/>
+      <path d="M 148 70 L 184 52" fill="none" stroke="#50e3c2" stroke-width="2" stroke-dasharray="3,2"/>
+    `;
+  }
+  else if (id.startsWith('dos_')) {
+    const catColor = (CAT_MAP[cat] ? CAT_MAP[cat].color : '#50e3c2');
+    badgeText = `📘 DOSSIER CRACS: ${title.toUpperCase().slice(0, 28)}`;
+    content = `
+      <rect x="25" y="18" width="150" height="64" fill="none" stroke="${catColor}" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <circle cx="50" cy="32" r="4.5" fill="${catColor}"/>
+      <circle cx="50" cy="68" r="4.5" fill="${catColor}"/>
+      <circle cx="100" cy="50" r="4.5" fill="#ffd700"/>
+      <circle cx="150" cy="32" r="4.5" fill="#ff5252"/>
+      <circle cx="150" cy="68" r="4.5" fill="#ff5252"/>
+      <path d="M 55 32 L 96 48 L 145 34" fill="none" stroke="#ffd700" stroke-width="1.8"/>
+      <path d="M 55 68 L 96 52" fill="none" stroke="#50e3c2" stroke-width="1.6" stroke-dasharray="3,2"/>
     `;
   }
 

@@ -16,6 +16,7 @@ import { abrirConfig, cerrarConfig, guardarNombres, guardarKits, guardarLogo, gu
 import { renderProfileSelector } from "./modules/profileSelector.js";
 import { renderAdminDashboard } from "./modules/adminDashboard.js";
 import { renderPhysioPortal } from "./modules/physioPortal.js";
+import { renderGkCoachPortal } from "./modules/gkCoachPortal.js";
 import { renderSuperAdminDashboard, renderMarquesinasDinamicas } from "./modules/superAdmin.js";
 import { currentProfile, setCurrentProfile, getCurrentProfile, esAdminOEntrenadorUnico } from "./modules/state.js";
 import { initEntrenamientosUI, renderBibliotecaEjercicios, renderPlannerUI, renderAsistenciaUI, renderLesionesUI } from "./modules/training.js";
@@ -421,7 +422,8 @@ const TAB_ROUTES = {
   6: 'entrenamientos',
   7: 'admin',
   8: 'superadmin',
-  9: 'fisioterapia'
+  9: 'fisioterapia',
+  10: 'porteros'
 };
 
 const ROUTE_TABS = {
@@ -434,6 +436,7 @@ const ROUTE_TABS = {
   '#admin': 7,
   '#superadmin': 8,
   '#fisioterapia': 9,
+  '#porteros': 10,
   '#profiles': 'profiles',
   '#perfiles': 'profiles',
   '#verificar-email': 'verificar-email',
@@ -450,7 +453,8 @@ const TAB_LABELS = {
   6: 'ENTRENAMIENTOS',
   7: 'PANEL ADMIN',
   8: 'SÚPER ADMIN',
-  9: 'FISIOTERAPIA'
+  9: 'FISIOTERAPIA',
+  10: 'PORTEROS'
 };
 
 // ══════════════════════════════════════════
@@ -487,7 +491,8 @@ export function switchTab(n, updateHash = true) {
     setCurrentProfile(profActivo);
   }
   const esFisioRol = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
-  const esAdminRol = !esFisioRol && esAdminOEntrenadorUnico(profActivo);
+  const esGkCoachRol = profActivo && (profActivo.rol === 'GK_COACH' || profActivo.id === 'gk_coach');
+  const esAdminRol = !esFisioRol && !esGkCoachRol && esAdminOEntrenadorUnico(profActivo);
 
   // Contar cuántos perfiles DT existen activamente (sin contar el Admin)
   const dtActivos = (perfil.profiles || []).filter(p => p.rol === 'DT').length;
@@ -503,11 +508,15 @@ export function switchTab(n, updateHash = true) {
   document.documentElement.classList.remove('is-superadmin-mode');
   if (esFisioRol) {
     n = 9;
+  } else if (esGkCoachRol) {
+    n = 10;
   } else if (n === 8) {
     n = esAdminRol ? 7 : 1;
   } else if (n === 7 && !esAdminRol) {
     n = 1;
   } else if (n === 9 && !esAdminRol && !esFisioRol) {
+    n = 1;
+  } else if (n === 10 && !esAdminRol && !esGkCoachRol) {
     n = 1;
   }
 
@@ -538,6 +547,7 @@ export function switchTab(n, updateHash = true) {
   if (n === 7) renderAdminDashboard(document.getElementById('admin-dashboard-container'));
   if (n === 8) renderSuperAdminDashboard();
   if (n === 9) renderPhysioPortal(document.getElementById('physio-portal-container'));
+  if (n === 10) renderGkCoachPortal(document.getElementById('gk-portal-container'));
 
   actualizarBannerComunicadoAdmin();
   verificarMembresiaYLock();
@@ -611,6 +621,10 @@ window._refrescarVistasMedicasYAdmin = () => {
   const s9 = document.getElementById('s9');
   if (s9 && s9.style.display !== 'none') {
     try { renderPhysioPortal(document.getElementById('physio-portal-container')); } catch (_e) {}
+  }
+  const s10 = document.getElementById('s10');
+  if (s10 && s10.style.display !== 'none') {
+    try { renderGkCoachPortal(document.getElementById('gk-portal-container')); } catch (_e) {}
   }
   const s7 = document.getElementById('s7');
   if (s7 && s7.style.display !== 'none') {
@@ -1685,8 +1699,10 @@ export function actualizarVisibilidadPestanasRol() {
   const tab7 = document.getElementById('tab-7'); // Panel Admin
   const tab8 = document.getElementById('tab-8'); // Súper Admin
   const tab9 = document.getElementById('tab-9'); // Fisioterapia / Enfermería
+  const tab10 = document.getElementById('tab-10'); // Preparador de Porteros
   const btnModoPartido = document.getElementById('btn-modo-partido');
   const esFisioRol = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
+  const esGkCoachRol = profActivo && (profActivo.rol === 'GK_COACH' || profActivo.id === 'gk_coach');
 
   // SÚPER ADMIN (CUENTA MASTER PLATAFORMA SAAS):
   // Desacoplado al 100% de la gestión deportiva (no ve pizarra táctica, plantel, convocatorias, etc.)
@@ -1700,6 +1716,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'block';
     if (tab9) tab9.style.display = 'none';
+    if (tab10) tab10.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
 
     const selCat = document.getElementById('header-category-selector');
@@ -1724,6 +1741,25 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'none';
     if (tab9) tab9.style.display = 'block';
+    if (tab10) tab10.style.display = 'none';
+    if (btnModoPartido) btnModoPartido.style.display = 'none';
+    const btnCfg = document.getElementById('btn-config');
+    if (btnCfg) btnCfg.style.display = 'none';
+    return;
+  }
+
+  // PERFIL ESPECIALIZADO: PREPARADOR DE PORTEROS (PORTAL AISLADO)
+  if (esGkCoachRol) {
+    if (tab1) tab1.style.display = 'none';
+    if (tab2) tab2.style.display = 'none';
+    if (tab3) tab3.style.display = 'none';
+    if (tab4) tab4.style.display = 'none';
+    if (tab5) tab5.style.display = 'none';
+    if (tab6) tab6.style.display = 'none';
+    if (tab7) tab7.style.display = 'none';
+    if (tab8) tab8.style.display = 'none';
+    if (tab9) tab9.style.display = 'none';
+    if (tab10) tab10.style.display = 'block';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
     const btnCfg = document.getElementById('btn-config');
     if (btnCfg) btnCfg.style.display = 'none';
@@ -1746,6 +1782,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'none';
     if (tab9) tab9.style.display = 'none';
+    if (tab10) tab10.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'flex';
     return;
   }
@@ -1762,6 +1799,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab7) tab7.style.display = 'block';
     if (tab8) tab8.style.display = 'none';
     if (tab9) tab9.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
+    if (tab10) tab10.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
 
     if (btnModoPartido) btnModoPartido.style.display = 'flex';
   } else {
@@ -1776,6 +1814,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab7) tab7.style.display = 'none';
     if (tab8) tab8.style.display = 'none';
     if (tab9) tab9.style.display = 'none';
+    if (tab10) tab10.style.display = 'none';
 
     const s7 = document.getElementById('s7');
     const s8 = document.getElementById('s8');
@@ -1816,6 +1855,8 @@ function handleProfileSelected(prof) {
     switchTab(8, true);
   } else if (prof && (prof.rol === 'FISIO' || prof.id === 'fisio')) {
     switchTab(9, true);
+  } else if (prof && (prof.rol === 'GK_COACH' || prof.id === 'gk_coach')) {
+    switchTab(10, true);
   } else {
     // Restaurar la pestaña exacta donde estaba el usuario según el URL Hash (#tactica, #stats, etc.)
     const currentHash = window.location.hash || '';

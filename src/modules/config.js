@@ -518,7 +518,7 @@ export function renderPerfilesPinsUI() {
     p.equipos = p.equipos.slice(0, 3);
   });
 
-  const totalPerfiles = perfil.profiles.filter(p => p.rol !== 'FISIO' && p.id !== 'fisio').length;
+  const totalPerfiles = perfil.profiles.filter(p => p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach').length;
 
   cont.innerHTML = `
     ${maxContratado === 1 && !isMaster ? `
@@ -538,11 +538,13 @@ export function renderPerfilesPinsUI() {
     const pinIcon = tienePIN ? '🔒' : '🔓';
     const pinColor = tienePIN ? '#d4af37' : '#555';
     const esFisio = p.rol === 'FISIO' || p.id === 'fisio';
-    const esPredeterminado = p.id === 'admin' || esFisio || (maxContratado === 1 && !isMaster);
+    const esGkCoach = p.rol === 'GK_COACH' || p.id === 'gk_coach';
+    const esEspecializado = esFisio || esGkCoach;
+    const esPredeterminado = p.id === 'admin' || esEspecializado || (maxContratado === 1 && !isMaster);
     const tieneEquipos = p.equipos && p.equipos.length > 0;
     const equiposTexto = tieneEquipos ? p.equipos.join(', ') : '';
     const subLabel = tieneEquipos ? `(${equiposTexto})` : '<small style="color:#888;">(Sin equipos asignados)</small>';
-    const rolDisplay = esFisio ? '🏥 FISIOTERAPIA / ENFERMERÍA' : ((maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol);
+    const rolDisplay = esFisio ? '🏥 FISIOTERAPIA / ENFERMERÍA' : (esGkCoach ? '🧤 PREPARADOR DE PORTEROS' : ((maxContratado === 1 && !isMaster) ? 'DT (ADMIN)' : p.rol));
 
     const usaFotoPropia = Boolean(p.avatarPersonalizado && p.avatarCustom);
     const avatarMostrar = obtenerAvatarPerfil(p);
@@ -582,7 +584,7 @@ export function renderPerfilesPinsUI() {
         <!-- Equipos (máximo 3) -->
         <div style="display:flex;flex-direction:column;gap:2px;">
           <label style="font-size:10px;color:#aaa;font-weight:700;">Equipos asignados a este perfil (máx 3, sep. por coma):</label>
-          ${esFisio ? `<div style="font-size:11px;color:#d8b4fe;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);border-radius:6px;padding:6px 8px;">🏥 Supervisión médica transversal de <strong>todas las categorías del club</strong> (Incluido en Plan 8 DTs).</div>` : `<input type="text" id="cfg-equipos-input-${p.id}" value="${equiposTexto}" placeholder="Sin equipos. Escribe hasta 3 equipos (ej. Sub-16 A, Sub-16 B)" style="font-size:12px;padding:6px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">`}
+          ${esFisio ? `<div style="font-size:11px;color:#fca5a5;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);border-radius:6px;padding:6px 8px;">🏥 Supervisión médica transversal de <strong>todas las categorías del club</strong> (Incluido en planes con Admin).</div>` : (esGkCoach ? `<div style="font-size:11px;color:#7dd3fc;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);border-radius:6px;padding:6px 8px;">🧤 Gestión técnica transversal de <strong>todos los porteros del club</strong> (Incluido en planes con Admin).</div>` : `<input type="text" id="cfg-equipos-input-${p.id}" value="${equiposTexto}" placeholder="Sin equipos. Escribe hasta 3 equipos (ej. Sub-16 A, Sub-16 B)" style="font-size:12px;padding:6px 8px;background:#181818;border:1px solid #333;color:#fff;border-radius:6px;">`)}
         </div>
         <!-- PIN -->
         <div style="display:flex;align-items:center;gap:8px;">
@@ -708,8 +710,8 @@ window._guardarPinsConfig = guardarPinsConfig;
 
 window._eliminarPerfilConfig = (profId) => {
   if (!perfil.profiles) return;
-  if (profId === 'admin' || profId === 'fisio') {
-    return mostrarNotificacionApp('Perfil Protegido', 'El perfil Director Deportivo (ADMIN) es el perfil predeterminado de la institución y no se puede eliminar.', false);
+  if (profId === 'admin' || profId === 'fisio' || profId === 'gk_coach') {
+    return mostrarNotificacionApp('Perfil Protegido', 'Este perfil institucional es predeterminado de la academia y no se puede eliminar.', false);
   }
   const idx = perfil.profiles.findIndex(p => p.id === profId);
   if (idx === -1) return;
@@ -729,7 +731,7 @@ window._eliminarPerfilConfig = (profId) => {
 window._agregarNuevoPerfilDT = () => {
   const isMaster = isSuperAdmin();
   const maxContratado = isMaster ? 8 : (perfil.maxPerfiles || 1);
-  const _perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio');
+  const _perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach');
   if (_perfilesSinFisio.length >= maxContratado && false) { /* skip old */ }
   if (_perfilesSinFisio.length >= maxContratado) {
     return mostrarModalUpgradePlan(perfil.profiles.length, maxContratado);

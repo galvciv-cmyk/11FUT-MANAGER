@@ -99,6 +99,7 @@
     html.is-superadmin-mode #s6,
     html.is-superadmin-mode #s7,
     html.is-superadmin-mode #s9,
+    html.is-superadmin-mode #s10,
     html.is-superadmin-mode #public-profile-screen,
     html.is-superadmin-mode #modal-onboarding-wizard,
     html.is-superadmin-mode #profile-selector-overlay,
@@ -518,6 +519,8 @@
             style="display:none;background:rgba(255,215,0,0.15);color:var(--oro);font-weight:700;">PANEL ADMIN</div>
           <div class="nav-horizontal-item" data-tab="9" id="tab-9"
             style="display:none;background:rgba(168,85,247,0.18);color:#e9d5ff;border:1px solid rgba(168,85,247,0.45);font-weight:800;">🏥 FISIOTERAPIA</div>
+          <div class="nav-horizontal-item" data-tab="10" id="tab-10"
+            style="display:none;background:rgba(56,189,248,0.18);color:#bae6fd;border:1px solid rgba(56,189,248,0.45);font-weight:800;">🧤 PORTEROS</div>
           <div class="nav-horizontal-item" data-tab="8" id="tab-8"
             style="display:none;background:rgba(212,175,55,0.25);color:var(--oro);border:1px solid var(--oro);font-weight:900;">
             SÚPER ADMIN</div>
@@ -1378,6 +1381,9 @@
                     <option value="tecnica">⚽ Técnica & Remate</option>
                     <option value="abp">🛡️ Balón Parado (ABP)</option>
                     <option value="fisico">🏃‍♂️ Físico & Agilidad</option>
+                    <option value="automatismos">⚙️ Automatismos & Transiciones</option>
+                    <option value="rondos">🔄 Rondos & Líneas de Pase</option>
+                    <option value="porteros">🧤 Porteros / Guardametas</option>
                   </select>
                 </div>
               </div>
@@ -1603,6 +1609,11 @@
       <div id="physio-portal-container"></div>
     </div>
 
+    <!-- SECCIÓN 10: PORTAL ESPECIALIZADO DE PREPARADOR DE PORTEROS -->
+    <div id="s10" class="seccion">
+      <div id="gk-portal-container"></div>
+    </div>
+
 
     <!-- MODAL PARTE MÉDICO (CON COLA SECUENCIAL PARA MÚLTIPLES LESIONADOS) -->
     <div class="modal-overlay" id="modal-injury-report" style="display:none;z-index:10030;">
@@ -1730,6 +1741,15 @@
           <button class="subtab-btn" data-cat="fisico"
             style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:20px;background:#181818;color:#ccc;border:1px solid #333;white-space:nowrap;cursor:pointer;">🏃‍♂️
             Físico & Agilidad</button>
+          <button class="subtab-btn" data-cat="automatismos"
+            style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:20px;background:#181818;color:#ccc;border:1px solid #333;white-space:nowrap;cursor:pointer;">⚙️
+            Automatismos</button>
+          <button class="subtab-btn" data-cat="rondos"
+            style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:20px;background:#181818;color:#ccc;border:1px solid #333;white-space:nowrap;cursor:pointer;">🔄
+            Rondos & Pases</button>
+          <button class="subtab-btn" data-cat="porteros"
+            style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:20px;background:#181818;color:#ccc;border:1px solid #333;white-space:nowrap;cursor:pointer;">🧤
+            Porteros</button>
         </div>
 
         <!-- CONTENEDOR DESPLAZABLE DE LA BIBLIOTECA COMPLETA -->

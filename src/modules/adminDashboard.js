@@ -1025,7 +1025,7 @@ function renderSubtabJugadoresStaffHTML(res) {
   });
 
   const maxContratado = perfil.maxPerfiles || 1;
-  const perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio');
+  const perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach');
   const incluyeFisio = tienePlanFisioterapia(maxContratado);
 
   return `
@@ -1107,7 +1107,7 @@ function renderSubtabJugadoresStaffHTML(res) {
           <div class="card-title" style="margin:0;">🧢 PERFILES DEL CLUB, ENTRENADORES Y DEPARTAMENTO MÉDICO</div>
           <div style="font-size:11px;color:#94a3b8;margin-top:2px;">
             Cupos deportivos activos: <strong>${perfilesSinFisio.length}/${maxContratado}</strong>
-            ${incluyeFisio ? ` • <span style="color:#d8b4fe;font-weight:800;">🏥 +1 Perfil Fisioterapia / Enfermería Incluido (Plan 8 DTs)</span>` : ''}
+            ${incluyeFisio ? ` • <span style="color:#fca5a5;font-weight:800;">🏥 +1 Fisioterapia</span> • <span style="color:#7dd3fc;font-weight:800;">🧤 +1 Prep. Porteros (Incluidos)</span>` : ''}
           </div>
         </div>
         <button type="button" class="btn btn-gold" onclick="window._adminGuardarPerfilesStaff()" style="width:auto;padding:8px 14px;font-size:11.5px;font-weight:900;">💾 GUARDAR PERFILES Y PINs</button>
@@ -1116,17 +1116,19 @@ function renderSubtabJugadoresStaffHTML(res) {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;margin-bottom:12px;">
         ${(perfil.profiles || []).map(p => {
           const esFisio = p.rol === 'FISIO' || p.id === 'fisio';
+          const esGkCoach = p.rol === 'GK_COACH' || p.id === 'gk_coach';
+          const esEspecializado = esFisio || esGkCoach;
           const esAdminP = p.id === 'admin' || p.rol === 'ADMIN';
           const eqTxt = Array.isArray(p.equipos) ? p.equipos.join(', ') : (p.categoria || '');
-          const badgeColor = esFisio ? '#a855f7' : (esAdminP ? 'var(--oro)' : '#22c55e');
+          const badgeColor = esFisio ? '#ef4444' : (esGkCoach ? '#38bdf8' : (esAdminP ? 'var(--oro)' : '#22c55e'));
 
           return `
-            <div style="background:#0d121c;border:1px solid ${esFisio ? 'rgba(168,85,247,0.45)' : (esAdminP ? 'rgba(212,175,55,0.45)' : '#222c3f')};border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="background:#0d121c;border:1px solid ${esFisio ? 'rgba(239,68,68,0.45)' : (esGkCoach ? 'rgba(56,189,248,0.45)' : (esAdminP ? 'rgba(212,175,55,0.45)' : '#222c3f'))};border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <span style="background:${badgeColor};color:${esFisio ? '#fff' : '#000'};font-size:10px;font-weight:900;padding:2px 8px;border-radius:8px;">
-                  ${esFisio ? '🏥 FISIOTERAPIA / ENFERMERÍA' : (esAdminP ? '🏛️ DIRECTOR DEPORTIVO (ADMIN)' : '🧢 ENTRENADOR (DT)')}
+                  ${esFisio ? '🏥 FISIOTERAPIA / ENFERMERÍA' : (esGkCoach ? '🧤 PREPARADOR DE PORTEROS' : (esAdminP ? '🏛️ DIRECTOR DEPORTIVO (ADMIN)' : '🧢 ENTRENADOR (DT)'))}
                 </span>
-                ${(!esAdminP && !esFisio) ? `<button type="button" onclick="window._eliminarPerfilConfig && window._eliminarPerfilConfig('${escapeHTML(p.id)}')" style="background:none;border:none;color:#f87171;font-size:11px;font-weight:800;cursor:pointer;">🗑️ Eliminar</button>` : `<span style="font-size:10px;color:#94a3b8;">Protegido</span>`}
+                ${(!esAdminP && !esEspecializado) ? `<button type="button" onclick="window._eliminarPerfilConfig && window._eliminarPerfilConfig('${escapeHTML(p.id)}')" style="background:none;border:none;color:#f87171;font-size:11px;font-weight:800;cursor:pointer;">🗑️ Eliminar</button>` : `<span style="font-size:10px;color:#94a3b8;">Protegido</span>`}
               </div>
 
               <div>
@@ -1135,15 +1137,19 @@ function renderSubtabJugadoresStaffHTML(res) {
               </div>
 
               ${esFisio ? `
-                <div style="font-size:11px;color:#d8b4fe;background:rgba(168,85,247,0.12);border-radius:6px;padding:6px 8px;">
+                <div style="font-size:11px;color:#fca5a5;background:rgba(239,68,68,0.12);border-radius:6px;padding:6px 8px;">
                   Acceso clínico automático a los lesionados de todas las categorías.
+                </div>
+              ` : (esGkCoach ? `
+                <div style="font-size:11px;color:#7dd3fc;background:rgba(56,189,248,0.12);border-radius:6px;padding:6px 8px;">
+                  Gestión técnica y estadísticas de todos los porteros de la academia.
                 </div>
               ` : `
                 <div>
                   <label style="font-size:10px;color:#94a3b8;font-weight:700;">Categorías asignadas (máx 3, sep. por coma):</label>
                   <input type="text" id="adm-staff-eq-${escapeHTML(p.id)}" value="${escapeHTML(eqTxt)}" placeholder="ej. Sub-14, Sub-16" style="margin-bottom:0;font-size:12px;padding:6px 8px;">
                 </div>
-              `}
+              `)}
 
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <label style="font-size:10.5px;color:var(--oro);font-weight:800;">🔑 PIN Perfil (4 dígitos):</label>
@@ -1492,7 +1498,7 @@ window._adminGuardarPerfilesStaff = async () => {
 
     if (nomEl && nomEl.value.trim()) p.nombre = nomEl.value.trim();
     if (pinEl) p.pin = pinEl.value.trim();
-    if (eqEl && p.rol !== 'FISIO' && p.id !== 'fisio') {
+    if (eqEl && p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach') {
       const eqs = eqEl.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
       p.equipos = eqs;
       p.categoria = eqs[0] || '';
@@ -1507,7 +1513,7 @@ window._adminGuardarPerfilesStaff = async () => {
 
 window._adminCrearNuevoDT = async () => {
   const maxContratado = perfil.maxPerfiles || 1;
-  const perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio');
+  const perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach');
   if (perfilesSinFisio.length >= maxContratado) {
     return mostrarNotificacionApp('Cupo Completo', 'Has alcanzado el máximo de perfiles DT de tu plan actual.', false);
   }

@@ -198,6 +198,7 @@ export async function guardarFirebase() {
         }) : [];
         if (pubPayload.perfil && typeof pubPayload.perfil === 'object') {
           delete pubPayload.perfil.comunicadoAdmin;
+          delete pubPayload.perfil.gkSesiones;
         }
         pubPayload.historial = sanitizarParaFirestore(_limpiarPartidosPub(historial));
         if (categoriasData && typeof categoriasData === 'object') {
@@ -207,6 +208,7 @@ export async function guardarFirebase() {
             const cCopy = { ...cv };
             delete cCopy.lesiones;
             delete cCopy.historialAltas;
+            delete cCopy.gkNotas;
             if (Array.isArray(cCopy.historial)) cCopy.historial = _limpiarPartidosPub(cCopy.historial);
             catsPub[ck] = cCopy;
           });

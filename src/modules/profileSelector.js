@@ -86,21 +86,40 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
       <div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:24px;margin-bottom:24px;">
         ${profilesList.map(p => {
           const esFisio = p.rol === 'FISIO' || p.id === 'fisio';
-          const esAdminCard = !esFisio && (p.rol === 'ADMIN' || (perfil.profiles && perfil.profiles.length <= 1));
-          const ringColor = esFisio ? '#a855f7' : (esAdminCard ? 'var(--oro)' : '#2ecc71');
-          const badgeText = esFisio ? '🏥 FISIO' : ((p.rol !== 'ADMIN' && perfil.profiles && perfil.profiles.length <= 1) ? 'DT (ADMIN)' : p.rol);
-          const badgeFg = esFisio ? '#fff' : '#000';
-          const esProtegido = (p.id === 'admin' || p.id === 'dt_principal' || esFisio || profilesList.length <= 1);
+          const esGkCoach = p.rol === 'GK_COACH' || p.id === 'gk_coach';
+          const esEspecializado = esFisio || esGkCoach;
+          const esAdminCard = !esEspecializado && (p.rol === 'ADMIN' || (perfil.profiles && perfil.profiles.length <= 1));
+          const ringColor = esFisio ? '#ef4444' : (esGkCoach ? '#38bdf8' : (esAdminCard ? 'var(--oro)' : '#2ecc71'));
+          const badgeText = esFisio ? 'FISIO' : (esGkCoach ? 'PORTEROS' : ((p.rol !== 'ADMIN' && perfil.profiles && perfil.profiles.length <= 1) ? 'DT (ADMIN)' : p.rol));
+          const badgeFg = (esFisio || esGkCoach) ? '#fff' : '#000';
+          const esProtegido = (p.id === 'admin' || p.id === 'dt_principal' || esEspecializado || profilesList.length <= 1);
           const subTexto = esFisio
             ? 'Fisioterapia & Enfermería'
-            : ((p.equipos && p.equipos.length > 0) ? p.equipos.join(', ') : (p.categoria ? p.categoria : (p.rol === 'ADMIN' ? 'Dirección General' : 'Sin equipos asignados')));
+            : (esGkCoach
+              ? 'Preparador de Porteros'
+              : ((p.equipos && p.equipos.length > 0) ? p.equipos.join(', ') : (p.categoria ? p.categoria : (p.rol === 'ADMIN' ? 'Dirección General' : 'Sin equipos asignados'))));
+
+          const avatarImg = (esEspecializado && !p.avatarPersonalizado)
+            ? (perfil.logo || 'https://res.cloudinary.com/djhpfdklk/image/upload/v1785381498/11fut_logo_iqnyxk.png')
+            : obtenerAvatarPerfil(p);
+
+          const cornerBadge = esFisio
+            ? `<div title="Fisioterapia / Enfermería" style="position:absolute;bottom:-4px;right:-4px;width:36px;height:36px;border-radius:50%;background:#ffffff;border:2.5px solid #ef4444;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.75);z-index:5;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9.5" y="3" width="5" height="18" rx="1.2" fill="#ef4444"/>
+                  <rect x="3" y="9.5" width="18" height="5" rx="1.2" fill="#ef4444"/>
+                </svg>
+              </div>`
+            : (esGkCoach
+              ? `<div title="Preparador de Porteros" style="position:absolute;bottom:-4px;right:-4px;width:36px;height:36px;border-radius:50%;background:#0f172a;border:2.5px solid #38bdf8;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,0.75);z-index:5;">🧤</div>`
+              : `<div style="position:absolute;bottom:0;right:0;background:${ringColor};color:${badgeFg};font-size:10px;font-weight:900;padding:2px 6px;border-radius:10px;">${badgeText}</div>`);
 
           return `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
             ${esProtegido ? `
-              <div title="${esFisio ? 'Departamento Médico Institucional (Incluido en Plan 8 DTs)' : 'Perfil Principal (No eliminable)'}" 
-                style="position:absolute;top:-6px;right:-6px;z-index:20;background:${esFisio ? '#a855f7' : 'var(--oro)'};color:${esFisio ? '#fff' : '#000'};border-radius:50%;width:24px;height:24px;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);">
-                ${esFisio ? '🏥' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'}
+              <div title="${esFisio ? 'Departamento Médico Institucional (Incluido en Planes Admin)' : (esGkCoach ? 'Preparador de Porteros (Incluido en Planes Admin)' : 'Perfil Principal (No eliminable)')}" 
+                style="position:absolute;top:-6px;right:-6px;z-index:20;background:${esFisio ? '#ef4444' : (esGkCoach ? '#38bdf8' : 'var(--oro)')};color:${esFisio ? '#fff' : '#000'};border-radius:50%;width:24px;height:24px;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);">
+                ${esFisio ? '➕' : (esGkCoach ? '🧤' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>')}
               </div>
             ` : `
               <button onclick="event.stopPropagation(); window._eliminarPerfilDT('${p.id}')" 
@@ -111,11 +130,11 @@ export function renderProfileSelector(onProfileSelected, forceShow = false) {
             `}
             <div class="profile-card-item" onclick="window._onSelectProfileCard('${p.id}')" style="display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.2s ease;">
               <div style="width:110px;height:110px;border-radius:50%;border:3px solid ${ringColor};padding:4px;background:#111;box-shadow:0 8px 25px rgba(0,0,0,0.6);position:relative;display:flex;align-items:center;justify-content:center;">
-                <img src="${obtenerAvatarPerfil(p)}" style="width:100%;height:100%;border-radius:50%;object-fit:${p.avatarPersonalizado ? 'cover' : 'contain'};padding:${p.avatarPersonalizado ? '0' : '4px'};box-sizing:border-box;" onerror="this.src='https://res.cloudinary.com/djhpfdklk/image/upload/v1785381498/11fut_logo_iqnyxk.png'">
-                <div style="position:absolute;bottom:0;right:0;background:${ringColor};color:${badgeFg};font-size:10px;font-weight:900;padding:2px 6px;border-radius:10px;">${badgeText}</div>
+                <img src="${avatarImg}" style="width:100%;height:100%;border-radius:50%;object-fit:${p.avatarPersonalizado ? 'cover' : 'contain'};padding:${p.avatarPersonalizado ? '0' : '4px'};box-sizing:border-box;" onerror="this.src='https://res.cloudinary.com/djhpfdklk/image/upload/v1785381498/11fut_logo_iqnyxk.png'">
+                ${cornerBadge}
               </div>
               <div style="margin-top:12px;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:#fff;">${p.nombre}</div>
-              <div style="font-size:11px;color:${esFisio ? '#d8b4fe' : '#aaa'};">${subTexto}</div>
+              <div style="font-size:11px;color:${esFisio ? '#fca5a5' : (esGkCoach ? '#7dd3fc' : '#aaa')};">${subTexto}</div>
             </div>
           </div>
           `;
