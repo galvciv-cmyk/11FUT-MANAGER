@@ -2,7 +2,7 @@
 // 11FUT MANAGER — CENTRAL CLÍNICA DE FISIOTERAPIA Y ENFERMERÍA (PLAN 8 DTs)
 // ══════════════════════════════════════════════════════════════════════════
 
-import { perfil, categoriasData, autoSaveLocal, currentProfile } from './state.js';
+import { perfil, categoriasData, autoSaveLocal, currentProfile, obtenerCategoriasActivasClub } from './state.js';
 import { guardarFirebase } from '../services/firebase.js';
 import { getEntrenamientosData, registrarLesionDirecta, darAltaMedica } from './training.js';
 import { mostrarToastRapido, mostrarNotificacionApp } from './config.js';
@@ -13,11 +13,7 @@ let filtroEstadoFisio = 'TODOS'; // 'TODOS' | 'RECUPERACION' | 'LISTOS'
 let busquedaFisio = '';
 
 function obtenerCategoriasClub() {
-  const todas = [
-    ...(Array.isArray(perfil.categorias) ? perfil.categorias : []),
-    ...Object.keys(categoriasData || {})
-  ].filter(Boolean);
-  return [...new Set(todas)];
+  return obtenerCategoriasActivasClub();
 }
 
 export function recopilarLesionadosClub() {

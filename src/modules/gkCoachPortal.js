@@ -3,7 +3,7 @@
 // Supervisión transversal de guardametas en todas las categorías del club
 // ══════════════════════════════════════════════════════════════════════════
 
-import { perfil, categoriasData, autoSaveLocal } from './state.js';
+import { perfil, categoriasData, autoSaveLocal, obtenerCategoriasActivasClub } from './state.js';
 import { guardarFirebase } from '../services/firebase.js';
 import { mostrarNotificacionApp, mostrarToastRapido } from './config.js';
 import { escapeHTML } from '../utils/security.js';
@@ -13,14 +13,7 @@ let _gkCatFilter = 'TODAS';
 let _gkSearch = '';
 
 function _obtenerCategoriasClub() {
-  const cats = new Set();
-  if (Array.isArray(perfil.categorias)) {
-    perfil.categorias.forEach(c => { if (c && String(c).trim()) cats.add(String(c).trim()); });
-  }
-  Object.keys(categoriasData || {}).forEach(c => {
-    if (c && String(c).trim()) cats.add(String(c).trim());
-  });
-  return Array.from(cats);
+  return obtenerCategoriasActivasClub();
 }
 
 export function recopilarPorterosGlobales() {

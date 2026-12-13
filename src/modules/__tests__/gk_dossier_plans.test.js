@@ -6,7 +6,8 @@ import {
   obtenerPlanPorDTs,
   tienePlanFisioterapia,
   tienePlanStaffEspecializado,
-  asegurarPerfilesEspecializados
+  asegurarPerfilesEspecializados,
+  obtenerCategoriasActivasClub
 } from '../state.js';
 import { EJERCICIOS_DB, buildTacticalDiagramSVG } from '../training.js';
 import { DOSSIER_DRILLS } from '../drillsDossier.js';
@@ -100,5 +101,26 @@ describe('Planes Admin (Fisio + Porteros), Dossier Cracs y Portal Porteros', () 
     expect(html).toContain('fill="#ef4444"'); // Cruz médica / ambulancia SVG
     expect(html).toContain('Preparador de Porteros');
     expect(html).toContain('🧤');
+  });
+
+  it('no inventa categorías activas para el Admin hasta que se creen en perfiles DT', () => {
+    perfil.maxPerfiles = 3;
+    perfil.categorias = ['Sub-14']; // posible residual sin datos reales
+    perfil.profiles = [
+      { id: 'admin', nombre: 'Director', rol: 'ADMIN', pin: '1234', equipos: [] }
+    ];
+    asegurarPerfilesEspecializados();
+
+    expect(obtenerCategoriasActivasClub()).toEqual([]);
+
+    perfil.profiles.push({
+      id: 'dt_1',
+      nombre: 'DT Luis',
+      rol: 'DT',
+      pin: '1111',
+      equipos: ['Sub-15', 'Sub-17']
+    });
+
+    expect(obtenerCategoriasActivasClub()).toEqual(['Sub-15', 'Sub-17']);
   });
 });

@@ -175,6 +175,56 @@ export function isSuperAdmin() {
  * - O pertenece a una cuenta de 1 solo Entrenador DT (Plan DT Individual), 
  *   en cuyo caso el DT tiene acceso total de edición y configuración como si fuera ADMIN.
  */
+export function esCategoriaConDatosReales(catObj) {
+  if (!catObj || typeof catObj !== 'object') return false;
+  const pl = catObj.plantel || {};
+  const totalJug = ['por', 'def', 'med', 'del'].reduce((acc, k) => acc + (Array.isArray(pl[k]) ? pl[k].length : 0), 0);
+  if (totalJug > 0) return true;
+  if (Array.isArray(catObj.historial) && catObj.historial.length > 0) return true;
+  if (Array.isArray(catObj.juegosProgramados) && catObj.juegosProgramados.length > 0) return true;
+  if (Array.isArray(catObj.sesiones) && catObj.sesiones.length > 0) return true;
+  if (catObj.lesiones && Object.keys(catObj.lesiones).length > 0) return true;
+  if (catObj.asistencia && Object.keys(catObj.asistencia).length > 0) return true;
+  return false;
+}
+
+/**
+ * Devuelve las categorías activas reales del club:
+ * - En cuentas multi-perfil (Admin + DTs): únicamente las categorías asignadas a perfiles DT
+ *   (más aquellas que ya tengan datos reales cargados). Nunca inventa 'Sub-14' para el Admin.
+ * - En Plan DT Individual (1 DT): devuelve las categorías del perfil o ['Sub-14'] por defecto.
+ */
+export function obtenerCategoriasActivasClub() {
+  const esMultiPerfil = (perfil.maxPerfiles || 1) > 1;
+  if (esMultiPerfil) {
+    const cats = new Set();
+    (Array.isArray(perfil.profiles) ? perfil.profiles : []).forEach(p => {
+      if (!p || p.rol === 'ADMIN' || p.id === 'admin' || p.rol === 'FISIO' || p.id === 'fisio' || p.rol === 'GK_COACH' || p.id === 'gk_coach') {
+        return;
+      }
+      if (Array.isArray(p.equipos)) {
+        p.equipos.forEach(eq => { if (eq && String(eq).trim()) cats.add(String(eq).trim()); });
+      }
+      if (p.categoria && String(p.categoria).trim()) {
+        cats.add(String(p.categoria).trim());
+      }
+    });
+    Object.entries(categoriasData || {}).forEach(([k, v]) => {
+      if (k && String(k).trim() && esCategoriaConDatosReales(v)) {
+        cats.add(String(k).trim());
+      }
+    });
+    return Array.from(cats);
+  }
+
+  const todas = [
+    ...(Array.isArray(perfil.categorias) ? perfil.categorias : []),
+    ...Object.keys(categoriasData || {})
+  ].filter(Boolean);
+  const unicas = [...new Set(todas)];
+  return unicas.length > 0 ? unicas : ['Sub-14'];
+}
+
 export function esAdminOEntrenadorUnico(prof = currentProfile) {
   if (isSuperAdmin()) return true;
   if (!prof) {

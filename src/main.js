@@ -1,5 +1,5 @@
 import "./styles/main.css";
-import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, isPublicViewActive, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData, asegurarPerfilFisioterapia, tienePlanFisioterapia } from "./modules/state.js";
+import { isSuperAdmin, SUPER_ADMIN_EMAIL, perfil, setPinHash, setUserEmail, setCategoriaActiva, autoSaveLocal, historial, categoriasData, autoLoadLocal, plantel, isPublicViewActive, setPublicViewActive, DEFAULT_PLANTEL, updatePerfil, updateCategoriasData, asegurarPerfilFisioterapia, tienePlanFisioterapia, obtenerCategoriasActivasClub } from "./modules/state.js";
 
 import { auth, hashPin, cargarFirebase, guardarFirebase, cargarFirebasePublico, limpiarDocumentosObsoletosFirebase, db, useEmulator } from "./services/firebase.js";
 import { setDoc, doc, onSnapshot } from "firebase/firestore";
@@ -649,54 +649,34 @@ export function renderSelectorCategoria(isPublic = false) {
   const selectTraining = document.getElementById('training-categoria-selector');
   const selectPub = document.getElementById('pub-selector-categoria');
 
-  // Unificar categorías registradas en perfil con las llaves de categoriasData
-  let todas = [
-    ...(Array.isArray(perfil.categorias) ? perfil.categorias : []),
-    ...Object.keys(categoriasData || {})
-  ].filter(Boolean);
-
-  // Si está vacío, intentar recuperar desde localStorage
-  if (todas.length === 0 && typeof localStorage !== 'undefined') {
-    try {
-      const rawC = localStorage.getItem('11fut_categorias_data');
-      if (rawC) {
-        const parsedC = JSON.parse(rawC);
-        if (parsedC && typeof parsedC === 'object') todas.push(...Object.keys(parsedC));
-      }
-      const rawP = localStorage.getItem('11fut_perfil');
-      if (rawP) {
-        const parsedP = JSON.parse(rawP);
-        if (parsedP && Array.isArray(parsedP.categorias)) todas.push(...parsedP.categorias);
-      }
-    } catch (e) { }
-  }
-
-  let categorias = [...new Set(todas.filter(Boolean))];
-
-  // En la vista pública oficial del club (portal para padres, jugadores y scouts), SIEMPRE mostrar TODAS las categorías del club
+  let categorias = [];
   const esPerfilDT = !isPublic && currentProfile && currentProfile.rol === 'DT';
+  const esMultiPerfil = (perfil.maxPerfiles || 1) > 1;
+
   if (esPerfilDT) {
     let equiposDT = currentProfile.equipos && Array.isArray(currentProfile.equipos) && currentProfile.equipos.length
       ? currentProfile.equipos.filter(Boolean)
       : (currentProfile.categoria ? [currentProfile.categoria] : []);
 
     equiposDT = equiposDT.slice(0, 3); // Máximo 3 equipos por perfil DT en su panel privado
-    if (equiposDT.length) {
-      categorias = equiposDT;
-    }
+    categorias = equiposDT;
+  } else {
+    categorias = obtenerCategoriasActivasClub();
   }
 
-  if (categorias.length === 0) {
+  if (!esMultiPerfil && categorias.length === 0) {
     categorias = ['Sub-14'];
   }
-  perfil.categorias = categorias;
+  if (!esPerfilDT) {
+    perfil.categorias = categorias;
+  }
 
   const activa = (perfil.categoriaActiva && categorias.includes(perfil.categoriaActiva))
     ? perfil.categoriaActiva
-    : categorias[0];
+    : (categorias[0] || '');
   perfil.categoriaActiva = activa;
 
-  // Asegurar estructura inicial en categoriasData para cada categoría
+  // Asegurar estructura inicial en categoriasData para cada categoría real
   categorias.forEach(c => {
     if (!categoriasData[c]) {
       categoriasData[c] = {
@@ -709,7 +689,9 @@ export function renderSelectorCategoria(isPublic = false) {
     }
   });
 
-  const html = categorias.map(c => `<option value="${c}" ${c === activa ? 'selected' : ''}>⚽ ${c}</option>`).join('');
+  const html = categorias.length > 0
+    ? categorias.map(c => `<option value="${c}" ${c === activa ? 'selected' : ''}>⚽ ${c}</option>`).join('')
+    : '<option value="">Sin categorías en perfiles DT</option>';
 
   if (selectTactica) selectTactica.innerHTML = html;
   if (selectPlantel) selectPlantel.innerHTML = html;
@@ -1724,6 +1706,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab9) tab9.style.display = 'none';
     if (tab10) tab10.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = obtenerCategoriasActivasClub().length > 0 ? '' : 'none';
 
     const selCat = document.getElementById('header-category-selector');
     if (selCat) selCat.style.display = 'none';
@@ -1754,6 +1737,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab9) tab9.style.display = 'block';
     if (tab10) tab10.style.display = 'none';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = obtenerCategoriasActivasClub().length > 0 ? '' : 'none';
     const btnCfg = document.getElementById('btn-config');
     if (btnCfg) btnCfg.style.display = 'none';
     return;
@@ -1774,6 +1758,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab9) tab9.style.display = 'none';
     if (tab10) tab10.style.display = 'block';
     if (btnModoPartido) btnModoPartido.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = obtenerCategoriasActivasClub().length > 0 ? '' : 'none';
     const btnCfg = document.getElementById('btn-config');
     if (btnCfg) btnCfg.style.display = 'none';
     return;
@@ -1817,6 +1802,7 @@ export function actualizarVisibilidadPestanasRol() {
     if (tab10) tab10.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
 
     if (btnModoPartido) btnModoPartido.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = obtenerCategoriasActivasClub().length > 0 ? '' : 'none';
   } else {
     // Para Perfiles DT (Entrenadores):
     // Muestra todas las pestañas de trabajo técnico diario con Modo Partido

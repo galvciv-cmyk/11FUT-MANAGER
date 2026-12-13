@@ -497,7 +497,7 @@ export function getImg(eq, tipo) {
     return kitObj.portero_local || kitObj.local || DEFAULT_RED_KIT_SVG;
   }
   if (tipo === 'sup') return kitObj.sup_local || kitObj.local || DEFAULT_RED_KIT_SVG;
-  if (tipo === 'ct')  return kitObj.ct || 'https://res.cloudinary.com/djhpfdklk/image/upload/v1778985193/cuerpo_tecnico_ysxrjt.png';
+  if (tipo === 'ct') return kitObj.ct || 'https://res.cloudinary.com/djhpfdklk/image/upload/v1778985193/cuerpo_tecnico_ysxrjt.png';
   return kitObj.local || DEFAULT_RED_KIT_SVG;
 }
 
@@ -584,7 +584,7 @@ export function agregarFichaLibre(eq, tipo = 'local') {
   else if (tipo === 'rival') nombre = `R${num}`;
   else if (tipo === 'por_rival') nombre = `POR R${num}`;
   else nombre = '';
-  
+
   fichasLibres[eq].push({
     id: Date.now().toString() + Math.random().toString().slice(2, 5),
     tipo,
@@ -594,7 +594,7 @@ export function agregarFichaLibre(eq, tipo = 'local') {
     rot: 0,
     scale: 1.0
   });
-  
+
   actualizarTactica(eq);
 }
 
@@ -631,8 +631,8 @@ export function abrirModalSustitucion(eq = 'A') {
   const selEntra = document.getElementById('sub-entra-suplente');
   if (!modalSub || !selSale || !selEntra) return;
 
-  const titulares = (plantel[`tit_${eq}`] || []).map((n, i) => ({ nombre: n && n !== 'LIBRE' ? n : `Posición #${i+1}`, idx: i }));
-  const suplentes = (plantel[`sup_${eq}`] || []).map((n, i) => ({ nombre: n || `Suplente #${i+1}`, idx: i }));
+  const titulares = (plantel[`tit_${eq}`] || []).map((n, i) => ({ nombre: n && n !== 'LIBRE' ? n : `Posición #${i + 1}`, idx: i }));
+  const suplentes = (plantel[`sup_${eq}`] || []).map((n, i) => ({ nombre: n || `Suplente #${i + 1}`, idx: i }));
 
   selSale.innerHTML = titulares.map(t => `<option value="${t.idx}">${t.nombre}</option>`).join('');
   selEntra.innerHTML = suplentes.map(s => `<option value="${s.idx}">${s.nombre}</option>`).join('');
@@ -650,8 +650,8 @@ export function ejecutarSustitucion(eq = 'A') {
 
   if (isNaN(saleIdx) || isNaN(entraIdx)) return;
 
-  const titularQueSale = (plantel[`tit_${eq}`] || [])[saleIdx] || `Posición #${saleIdx+1}`;
-  const suplenteQueEntra = (plantel[`sup_${eq}`] || [])[entraIdx] || `Suplente #${entraIdx+1}`;
+  const titularQueSale = (plantel[`tit_${eq}`] || [])[saleIdx] || `Posición #${saleIdx + 1}`;
+  const suplenteQueEntra = (plantel[`sup_${eq}`] || [])[entraIdx] || `Suplente #${entraIdx + 1}`;
 
   if (!plantel[`tit_${eq}`]) plantel[`tit_${eq}`] = [];
   if (!plantel[`sup_${eq}`]) plantel[`sup_${eq}`] = [];
@@ -1291,13 +1291,13 @@ export function salirFullscreenTotal(eq = 'A') {
   const drawer = document.getElementById(`fs-drawer-${eq}`);
 
   if (document.exitFullscreen && (document.fullscreenElement || document.webkitFullscreenElement)) {
-    document.exitFullscreen().catch(() => {});
+    document.exitFullscreen().catch(() => { });
   } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
     document.webkitExitFullscreen();
   }
 
   if (screen.orientation && screen.orientation.unlock) {
-    try { screen.orientation.unlock(); } catch (e) {}
+    try { screen.orientation.unlock(); } catch (e) { }
   }
 
   if (layout) layout.classList.remove('fullscreen');
@@ -1383,7 +1383,7 @@ export function toggleFullscreen(eq) {
 
     layout.classList.add('fullscreen');
     document.body.classList.add('body-fullscreen-active');
-    
+
     const isMitad = vistaCanchaActiva[eq] === 'mitad';
     canchaWrapper.classList.toggle('horizontal', true);
     canchaWrapper.classList.toggle('vista-mitad', isMitad);
@@ -1393,7 +1393,7 @@ export function toggleFullscreen(eq) {
 
     const btn = document.getElementById(`btn-fs-${eq}`);
     if (btn) btn.textContent = '🗗 SALIR FULLSCREEN';
-    
+
     actualizarTactica(eq);
   } else {
     // Salir del Modo Fullscreen de forma unificada
@@ -1413,7 +1413,7 @@ if (typeof document !== 'undefined') {
       if (screen.orientation && screen.orientation.lock) {
         screen.orientation.lock('landscape-primary')
           .catch(() => screen.orientation.lock('landscape'))
-          .catch(() => {});
+          .catch(() => { });
       }
     }
   };
@@ -1606,12 +1606,12 @@ function renderSelectorCapitanInCard(eq, titulares) {
   if (!select) return;
 
   const capitanActual = plantel[`capitan_${eq}`] || '';
-  const oficialesCapitanes = (plantel.capitanes && Array.isArray(plantel.capitanes)) 
+  const oficialesCapitanes = (plantel.capitanes && Array.isArray(plantel.capitanes))
     ? plantel.capitanes.filter(Boolean)
     : [];
 
-  let opciones = oficialesCapitanes.length 
-    ? oficialesCapitanes 
+  let opciones = oficialesCapitanes.length
+    ? oficialesCapitanes
     : [...new Set(titulares)].filter(n => n && n !== 'LIBRE');
 
   let html = `<option value="">-- Sin Capitán --</option>`;
@@ -1838,7 +1838,7 @@ export function abrirModalJugador(eq, idx, cat) {
   const listaCat = (plantel[cat] && plantel[cat].length) ? plantel[cat] : [];
   const todosLos25 = [...plantel.por, ...plantel.def, ...plantel.med, ...plantel.del];
   const pool = listaCat.length ? [...new Set([...listaCat, ...todosLos25])] : [...new Set(todosLos25)];
-  
+
   const disponibles = pool.filter(n => n && !ocupados.has(n));
 
   const lesionesCat = (categoriasData && perfil.categoriaActiva && categoriasData[perfil.categoriaActiva]?.lesiones) || {};
@@ -2077,7 +2077,7 @@ export function abrirModalCT(eq, idx) {
 
 window._guardarCTSlot = () => {
   const nombre = document.getElementById('ct-input-nombre').value.trim();
-  const rol    = document.getElementById('ct-input-rol').value;
+  const rol = document.getElementById('ct-input-rol').value;
   if (!nombre) return mostrarNotificacionApp('Datos incompletos', 'Ingresa el nombre completo', false);
   const eq = ctActivo.eq;
   if (!plantel['ct_' + eq]) plantel['ct_' + eq] = [];

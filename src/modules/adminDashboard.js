@@ -10,7 +10,8 @@ import {
   DEFAULT_PLANTEL,
   asegurarPerfilFisioterapia,
   tienePlanFisioterapia,
-  obtenerAvatarPerfil
+  obtenerAvatarPerfil,
+  obtenerCategoriasActivasClub
 } from './state.js';
 import { guardarFirebase } from '../services/firebase.js';
 import { getEntrenamientosData, abrirModalLesion, darAltaMedica } from './training.js';
@@ -31,11 +32,7 @@ let adminGlobalPlayerPos = 'TODAS';
 let adminDetalleCatSeleccionada = '';
 
 function obtenerCategoriasClub() {
-  const cats = [
-    ...(Array.isArray(perfil.categorias) ? perfil.categorias : []),
-    ...Object.keys(categoriasData || {})
-  ].filter(Boolean);
-  return [...new Set(cats)];
+  return obtenerCategoriasActivasClub();
 }
 
 export function compilarDatosGlobalesClub() {
