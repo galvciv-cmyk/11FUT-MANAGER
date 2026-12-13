@@ -945,7 +945,7 @@ function renderSubtabMatchdayHTML(res) {
 
       ${lista.length === 0 ? `
         <div style="text-align:center;padding:34px 16px;color:#94a3b8;font-size:13px;">
-          📭 No hay partidos programados actualmente. Cuando un DT o Admin envíe una convocatoria desde <strong>✉️ CITACIÓN</strong>, aparecerá automáticamente en la cartelera institucional.
+          📭 No hay partidos programados actualmente. Cuando un DT o Admin envíe una convocatoria desde <strong>✉️ CONVOCATORIA</strong>, aparecerá automáticamente en la cartelera institucional.
         </div>
       ` : `
         <!-- TARJETA OFICIAL CAPTURABLE EN PNG PARA PADRES Y REDES -->
@@ -1166,11 +1166,20 @@ function renderSubtabJugadoresStaffHTML(res) {
       ${perfilesSinFisio.length < maxContratado ? `
         <div style="background:#090d14;border:1px dashed rgba(212,175,55,0.4);border-radius:10px;padding:12px;">
           <div style="font-size:11.5px;color:var(--oro);font-weight:900;margin-bottom:8px;">➕ AGREGAR NUEVO PERFIL DE ENTRENADOR (DT)</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end;">
-            <input type="text" id="adm-new-dt-nom" placeholder="Nombre (ej. Profe Luis)" style="margin-bottom:0;">
-            <input type="text" id="adm-new-dt-eq" placeholder="Categoría (ej. Sub-15)" style="margin-bottom:0;">
-            <input type="tel" id="adm-new-dt-pin" class="pin-masked-input" data-pin-field="true" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="PIN 4 dígitos" style="margin-bottom:0;text-align:center;">
-            <button type="button" class="btn btn-gold" onclick="window._adminCrearNuevoDT()" style="font-size:11.5px;font-weight:900;padding:10px;">+ CREAR DT</button>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+            <div>
+              <label for="adm-new-dt-nom" style="font-size:10.5px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:4px;">👤 Nombre del Entrenador:</label>
+              <input type="text" id="adm-new-dt-nom" placeholder="ej. Profe Luis" style="margin-bottom:0;">
+            </div>
+            <div>
+              <label for="adm-new-dt-eq" style="font-size:10.5px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:4px;">⚽ Categoría(s):</label>
+              <input type="text" id="adm-new-dt-eq" placeholder="ej. Sub-15" style="margin-bottom:0;">
+            </div>
+            <div>
+              <label for="adm-new-dt-pin" style="font-size:10.5px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:4px;">🔑 PIN (4 dígitos):</label>
+              <input type="tel" id="adm-new-dt-pin" class="pin-masked-input" data-pin-field="true" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="1234" style="margin-bottom:0;text-align:center;">
+            </div>
+            <button type="button" class="btn btn-gold" onclick="window._adminCrearNuevoDT()" style="font-size:12px;font-weight:900;min-height:46px;margin:0;">+ CREAR DT</button>
           </div>
         </div>
       ` : ''}

@@ -119,10 +119,94 @@
     html.is-superadmin-mode #app-bg {
       background-image: none !important;
     }
+
+    /* ── SPLASH TÁCTICO DE CARGA (X -> O -> RAYA) ── */
+    #app-boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at 50% 45%, #0e1624 0%, #06080b 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+    #app-boot-splash.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .boot-splash-title {
+      font-family: 'Barlow Condensed', system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      color: rgba(212, 175, 55, 0.85);
+      text-transform: uppercase;
+    }
+    .boot-x1, .boot-x2 {
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+    }
+    .boot-x1 { animation: bootDrawX1 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .boot-x2 { animation: bootDrawX2 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .boot-o {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: bootDrawO 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .boot-line {
+      stroke-dasharray: 44;
+      stroke-dashoffset: 44;
+      animation: bootDrawLine 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .boot-arrow {
+      stroke-dasharray: 40;
+      stroke-dashoffset: 40;
+      animation: bootDrawArrow 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes bootDrawX1 {
+      0% { stroke-dashoffset: 48; opacity: 0.2; }
+      14%, 85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes bootDrawX2 {
+      0%, 10% { stroke-dashoffset: 48; opacity: 0.2; }
+      26%, 85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes bootDrawO {
+      0%, 26% { stroke-dashoffset: 120; opacity: 0.2; }
+      52%, 85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes bootDrawLine {
+      0%, 52% { stroke-dashoffset: 44; opacity: 0.2; }
+      72%, 85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes bootDrawArrow {
+      0%, 66% { stroke-dashoffset: 40; opacity: 0; }
+      80%, 85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
   </style>
 </head>
 
 <body>
+  <!-- ══ SPLASH TÁCTICO DE CARGA (X -> O -> RAYA) ANTI-PARPADEO ══ -->
+  <div id="app-boot-splash" aria-label="Cargando 11FUT MANAGER">
+    <svg class="boot-tactical-svg" viewBox="0 0 180 104" width="168" height="96" fill="none" aria-hidden="true">
+      <line class="boot-x1" x1="22" y1="34" x2="54" y2="66" stroke="#50e3c2" stroke-width="5.5" stroke-linecap="round" />
+      <line class="boot-x2" x1="54" y1="34" x2="22" y2="66" stroke="#50e3c2" stroke-width="5.5" stroke-linecap="round" />
+      <circle class="boot-o" cx="92" cy="50" r="18" stroke="#d4af37" stroke-width="5.5" stroke-linecap="round" />
+      <path class="boot-line" d="M 118 50 L 158 50" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+      <path class="boot-arrow" d="M 146 38 L 159 50 L 146 62" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <div class="boot-splash-title">11FUT MANAGER</div>
+  </div>
   <div id="app-bg"></div>
   <div id="app-content">
 
@@ -510,7 +594,7 @@
       <div class="header-nav-bar" id="header-nav-bar">
         <div class="header-nav-container">
           <div class="nav-horizontal-item active" data-tab="1" id="tab-1">📋 TÁCTICA</div>
-          <div class="nav-horizontal-item" data-tab="2" id="tab-2">✉️ CITACIÓN</div>
+          <div class="nav-horizontal-item" data-tab="2" id="tab-2">✉️ CONVOCATORIA</div>
           <div class="nav-horizontal-item" data-tab="3" id="tab-3">👥 PLANTEL</div>
           <div class="nav-horizontal-item" data-tab="4" id="tab-4">📊 STATS</div>
           <div class="nav-horizontal-item" data-tab="5" id="tab-5">📚 HISTORIAL</div>
@@ -1083,26 +1167,48 @@
         </div>
       </div>
 
-      <!-- SECCIÓN 2: CITACIÓN (CENTRADAS MAX-WIDTH 580px) -->
+      <!-- SECCIÓN 2: CONVOCATORIA (CENTRADAS MAX-WIDTH 580px) -->
       <div id="s2" class="seccion">
         <div class="citacion-card-container">
           <div class="card">
-            <div class="card-title">📅 CITACIÓN Y CONVOCATORIA</div>
+            <div class="card-title">📅 CONVOCATORIA DE PARTIDO</div>
+            <label for="torneo-A" class="field-label">🏆 Torneo / Competición:</label>
             <select id="torneo-A" style="margin-bottom:8px;"></select>
-            <input type="text" id="jornada-A" value="" placeholder="Jornada (ej. Jornada 1, Semifinal...)">
-            <div class="rival-selector-row">
-              <select id="rival-A" aria-label="Seleccionar equipo rival"></select>
-              <button type="button" class="btn btn-gold btn-add-rival-plus" id="btn-add-rival-citacion" title="Registrar nuevo equipo rival y escudo" onclick="window._abrirModalNuevoRival && window._abrirModalNuevoRival('citacion')">+</button>
+
+            <label for="jornada-A" class="field-label">📌 Jornada / Fase:</label>
+            <input type="text" id="jornada-A" value="" placeholder="ej. Jornada 1, Semifinal...">
+
+            <label for="rival-A" class="field-label">🛡️ Equipo Rival:</label>
+            <div class="rival-selector-row" style="align-items:center;margin-bottom:8px;">
+              <select id="rival-A" aria-label="Seleccionar equipo rival" style="margin-bottom:0;"></select>
+              <button type="button" class="btn btn-gold btn-add-rival-plus" id="btn-add-rival-citacion" title="Registrar nuevo equipo rival y escudo" style="width:46px;min-width:46px;height:46px;min-height:46px;padding:0;margin:0;" onclick="window._abrirModalNuevoRival && window._abrirModalNuevoRival('citacion')">+</button>
             </div>
-            <input type="text" id="lugar-A" placeholder="Sede / Dirección">
+
+            <label for="lugar-A" class="field-label">🏟️ Sede / Dirección del Campo:</label>
+            <input type="text" id="lugar-A" placeholder="Nombre de la cancha o dirección">
             <button class="btn btn-gray" id="btn-maps-A" style="margin-bottom:8px;">📍 BUSCAR EN MAPS</button>
-            <input type="text" id="mapa-A" placeholder="Link de mapa (opcional)">
+
+            <label for="mapa-A" class="field-label">🗺️ Link de Google Maps (opcional):</label>
+            <input type="text" id="mapa-A" placeholder="Pega el enlace de ubicación">
+
+            <label for="fecha-A-top" class="field-label">📅 Fecha del Partido:</label>
             <input type="date" id="fecha-A-top">
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input type="time" id="cita-A" placeholder="Hora Cita">
-              <input type="time" id="partido-A" placeholder="Hora Inicio">
+              <div>
+                <label for="cita-A" class="field-label">⏰ Hora de Llegada:</label>
+                <input type="time" id="cita-A" placeholder="Hora Llegada">
+              </div>
+              <div>
+                <label for="partido-A" class="field-label">⚽ Hora de Inicio:</label>
+                <input type="time" id="partido-A" placeholder="Hora Inicio">
+              </div>
             </div>
-            <input type="text" id="kit-A" placeholder="Uniforme (Kit)">
+
+            <label for="kit-A" class="field-label">👕 Uniforme (Kit):</label>
+            <input type="text" id="kit-A" placeholder="Uniforme seleccionado">
+
+            <label for="saludo-A" class="field-label">📝 Encabezado del Mensaje:</label>
             <input type="text" id="saludo-A" value="⚽ CONVOCATORIA" placeholder="Encabezado">
             <button class="btn btn-green" id="btn-wa-A" style="margin-top:6px;">📲 ENVIAR POR WHATSAPP Y PROGRAMAR JUEGO</button>
             <button type="button" class="btn btn-gold" id="btn-planilla-pdf-citacion" onclick="window._abrirModalPlanillaJuegoPDF && window._abrirModalPlanillaJuegoPDF('citacion')" style="margin-top:6px;font-weight:900;">📄 DESCARGAR PLANILLA DE CAMPO (PDF)</button>
@@ -1412,9 +1518,11 @@
                 </select>
               </div>
 
-              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                <input type="text" id="session-titulo-input" placeholder="Título de la sesión (ej. Posesión y Salida)">
-                <input type="text" id="session-enfoque-input" placeholder="Enfoque táctico o físico">
+              <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+                <label for="session-titulo-input" class="field-label">📝 Título de la Sesión:</label>
+                <input type="text" id="session-titulo-input" placeholder="ej. Posesión y Salida">
+                <label for="session-enfoque-input" class="field-label">🎯 Enfoque Táctico o Físico:</label>
+                <input type="text" id="session-enfoque-input" placeholder="ej. Transición defensa-ataque">
 
                 <div style="font-size:11px;color:#aaa;font-weight:700;margin-top:4px;">EJERCICIOS SELECCIONADOS DE LA
                   BIBLIOTECA:</div>

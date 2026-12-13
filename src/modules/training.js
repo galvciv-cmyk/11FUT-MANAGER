@@ -1479,6 +1479,7 @@ export function renderPlannerUI() {
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #222;padding-bottom:8px;">
           <div>
             <span style="background:var(--verde-campo);color:#000;font-weight:900;font-size:11px;padding:2px 8px;border-radius:4px;text-transform:uppercase;">${s.dia || 'Entrenamiento'}</span>
+            ${s.creadoPorAdmin ? `<span style="background:rgba(212,175,55,0.2);color:var(--oro);border:1px solid rgba(212,175,55,0.45);font-weight:800;font-size:10px;padding:2px 7px;border-radius:4px;margin-left:6px;">🏛️ Asignado por Coordinación</span>` : ''}
             <h4 style="font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;color:#fff;margin:4px 0 0 0;">${s.titulo || 'Sesión de Entrenamiento'}</h4>
           </div>
           <button onclick="window._eliminarSesion(${index})" style="background:none;border:none;color:#ff5252;cursor:pointer;font-size:14px;">🗑️</button>
@@ -1546,6 +1547,7 @@ export async function guardarNuevaSesion() {
     return mostrarNotificacionApp('Sesión vacía', 'Añade al menos 1 ejercicio a la sesión.', false);
   }
 
+  const esCoordinadorAdmin = Boolean(currentProfile && currentProfile.rol === 'ADMIN' && (perfil.maxPerfiles || 1) > 1);
   const catObj = getEntrenamientosData();
   catObj.sesiones.push({
     dia,
@@ -1553,6 +1555,7 @@ export async function guardarNuevaSesion() {
     enfoque,
     duracionTotal: `${draftSessionDrills.length * 15} min`,
     drills: [...draftSessionDrills],
+    creadoPorAdmin: esCoordinadorAdmin,
     createdAt: new Date().toISOString()
   });
 

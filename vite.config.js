@@ -42,7 +42,14 @@ export default defineConfig({
         manualChunks: {
           'vendor-firebase': ['firebase/app', 'firebase/firestore', 'firebase/auth'],
           'vendor-jspdf': ['jspdf'],
-          'vendor-html2canvas': ['html2canvas']
+          'vendor-html2canvas': ['html2canvas'],
+          'app-portals': [
+            './src/modules/adminDashboard.js',
+            './src/modules/superAdmin.js',
+            './src/modules/physioPortal.js',
+            './src/modules/gkCoachPortal.js'
+          ],
+          'app-dossier': ['./src/modules/drillsDossier.js']
         }
       }
     },

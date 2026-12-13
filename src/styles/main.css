@@ -84,7 +84,8 @@ input[type="search"],
 select,
 textarea {
   width: 100%;
-  min-height: 48px; /* Área táctil táctica recomendada (48px) */
+  min-height: 46px; /* Altura unificada con botones (.btn) */
+  box-sizing: border-box;
   background: rgba(8, 12, 18, 0.75) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -275,9 +276,14 @@ textarea.input-error {
 }
 
 .btn {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
-  padding: 12px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 14px;
   border-radius: 10px;
   font-weight: 700;
   font-family: 'Barlow Condensed', sans-serif;
@@ -288,6 +294,16 @@ textarea.input-error {
   border: none;
   transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   text-align: center;
+}
+
+.field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+  margin-top: 4px;
+  letter-spacing: 0.3px;
 }
 
 .btn:active {

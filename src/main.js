@@ -415,7 +415,7 @@ window._mostrarPantallaCuentaCancelada = mostrarPantallaCuentaCancelada;
 // ══════════════════════════════════════════
 const TAB_ROUTES = {
   1: 'tactica',
-  2: 'citacion',
+  2: 'convocatoria',
   3: 'plantel',
   4: 'stats',
   5: 'historial',
@@ -428,6 +428,7 @@ const TAB_ROUTES = {
 
 const ROUTE_TABS = {
   '#tactica': 1,
+  '#convocatoria': 2,
   '#citacion': 2,
   '#plantel': 3,
   '#stats': 4,
@@ -446,7 +447,7 @@ const ROUTE_TABS = {
 
 const TAB_LABELS = {
   1: 'TÁCTICA',
-  2: 'CITACIÓN',
+  2: 'CONVOCATORIA',
   3: 'PLANTEL',
   4: 'STATS',
   5: 'HISTORIAL',
@@ -493,6 +494,8 @@ export function switchTab(n, updateHash = true) {
   const esFisioRol = profActivo && (profActivo.rol === 'FISIO' || profActivo.id === 'fisio');
   const esGkCoachRol = profActivo && (profActivo.rol === 'GK_COACH' || profActivo.id === 'gk_coach');
   const esAdminRol = !esFisioRol && !esGkCoachRol && esAdminOEntrenadorUnico(profActivo);
+  const maxContratadoSwitch = perfil.maxPerfiles || 1;
+  const esPlanMulti = maxContratadoSwitch > 1;
 
   // Contar cuántos perfiles DT existen activamente (sin contar el Admin)
   const dtActivos = (perfil.profiles || []).filter(p => p.rol === 'DT').length;
@@ -518,6 +521,9 @@ export function switchTab(n, updateHash = true) {
     n = 1;
   } else if (n === 10 && !esAdminRol && !esGkCoachRol) {
     n = 1;
+  } else if (esAdminRol && esPlanMulti && (n >= 1 && n <= 5)) {
+    // El Director Deportivo / Coordinador usa PANEL ADMIN, ENTRENAMIENTOS, FISIO y PORTEROS
+    n = 7;
   }
 
   document.querySelectorAll('.nav-horizontal-item').forEach((t) => {
@@ -1730,8 +1736,13 @@ export function actualizarVisibilidadPestanasRol() {
     return;
   }
 
+  const navContainer = document.querySelector('.header-nav-container');
+  const selCatHeader = document.getElementById('header-category-selector');
+
   // PERFIL CLÍNICO: FISIOTERAPIA Y ENFERMERÍA (PORTAL AISLADO)
   if (esFisioRol) {
+    if (navContainer) navContainer.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = 'none';
     if (tab1) tab1.style.display = 'none';
     if (tab2) tab2.style.display = 'none';
     if (tab3) tab3.style.display = 'none';
@@ -1750,6 +1761,8 @@ export function actualizarVisibilidadPestanasRol() {
 
   // PERFIL ESPECIALIZADO: PREPARADOR DE PORTEROS (PORTAL AISLADO)
   if (esGkCoachRol) {
+    if (navContainer) navContainer.style.display = 'none';
+    if (selCatHeader) selCatHeader.style.display = 'none';
     if (tab1) tab1.style.display = 'none';
     if (tab2) tab2.style.display = 'none';
     if (tab3) tab3.style.display = 'none';
@@ -1766,6 +1779,8 @@ export function actualizarVisibilidadPestanasRol() {
     return;
   }
 
+  if (navContainer) navContainer.style.display = '';
+  if (selCatHeader) selCatHeader.style.display = '';
   const btnCfgNormal = document.getElementById('btn-config');
   if (btnCfgNormal) btnCfgNormal.style.display = 'inline-flex';
 
@@ -1789,19 +1804,19 @@ export function actualizarVisibilidadPestanasRol() {
 
   // CUENTAS DE MÚLTIPLES PERFILES:
   if (esAdminRol) {
-    // El Director Deportivo (ADMIN) tiene acceso de supervisión a todas las áreas del club:
-    if (tab1) tab1.style.display = 'block';
-    if (tab2) tab2.style.display = 'block';
-    if (tab3) tab3.style.display = 'block';
-    if (tab4) tab4.style.display = 'block';
-    if (tab5) tab5.style.display = 'block';
-    if (tab6) tab6.style.display = 'block';
-    if (tab7) tab7.style.display = 'block';
+    // El Director Deportivo / Coordinador (ADMIN) ve sus pestañas ejecutivas y de coordinación:
+    if (tab1) tab1.style.display = 'none';
+    if (tab2) tab2.style.display = 'none';
+    if (tab3) tab3.style.display = 'none';
+    if (tab4) tab4.style.display = 'none';
+    if (tab5) tab5.style.display = 'none';
+    if (tab6) tab6.style.display = 'block'; // Entrenamientos (programar sesiones al club)
+    if (tab7) tab7.style.display = 'block'; // Panel Admin
     if (tab8) tab8.style.display = 'none';
     if (tab9) tab9.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
     if (tab10) tab10.style.display = tienePlanFisioterapia(maxContratado) ? 'block' : 'none';
 
-    if (btnModoPartido) btnModoPartido.style.display = 'flex';
+    if (btnModoPartido) btnModoPartido.style.display = 'none';
   } else {
     // Para Perfiles DT (Entrenadores):
     // Muestra todas las pestañas de trabajo técnico diario con Modo Partido
@@ -1981,6 +1996,14 @@ async function initApp() {
     if (mainApp) mainApp.style.display = 'none';
   }
 
+  const ocultarBootSplash = () => {
+    const splash = document.getElementById('app-boot-splash');
+    if (!splash || splash.classList.contains('is-hidden')) return;
+    splash.classList.add('is-hidden');
+    setTimeout(() => { splash.style.display = 'none'; }, 360);
+  };
+  setTimeout(ocultarBootSplash, 4500);
+
   // Persistencia de Sesión con Firebase Auth (No se cierra al recargar F5)
   onAuthStateChanged(auth, async (user) => {
     const isPublic = new URLSearchParams(window.location.search).has('public') ||
@@ -1996,10 +2019,12 @@ async function initApp() {
       if (mainApp) mainApp.style.display = 'none';
       const pubSc = document.getElementById('public-profile-screen');
       if (pubSc) pubSc.style.display = 'block';
+      ocultarBootSplash();
       return;
     }
     const modalReg = document.getElementById('modal-register');
     if (modalReg && (modalReg.style.display === 'flex' || modalReg.style.display === 'block')) {
+      ocultarBootSplash();
       return;
     }
 
@@ -2012,6 +2037,7 @@ async function initApp() {
 
       if (isMaster) {
         activarVistaExclusivaSuperAdmin(true);
+        ocultarBootSplash();
         return;
       }
       document.documentElement.classList.remove('is-superadmin-mode');
@@ -2026,6 +2052,7 @@ async function initApp() {
           localStorage.removeItem('11fut_email_verified');
           _ocultarTodasLasPantallas();
           mostrarPantallaVerificacionEmail(user);
+          ocultarBootSplash();
           return;
         }
       } else {
@@ -2051,6 +2078,7 @@ async function initApp() {
         _ocultarTodasLasPantallas();
         aplicarPerfil();
         abrirOnboardingWizard(true);
+        ocultarBootSplash();
         return;
       }
 
@@ -2058,6 +2086,7 @@ async function initApp() {
       if ((perfil.estadoCuenta === 'CANCELADA' || perfil.estadoCuenta === 'CANCELADO' || perfil.cancelada) && !isMaster) {
         _ocultarTodasLasPantallas();
         mostrarPantallaCuentaCancelada();
+        ocultarBootSplash();
         return;
       }
 
@@ -2065,6 +2094,7 @@ async function initApp() {
       if ((perfil.estadoCuenta === 'EN_REVISION' || (perfil.estadoCuenta === 'PENDIENTE' && perfil.pagoReportado)) && !isMaster) {
         _ocultarTodasLasPantallas();
         mostrarPantallaEsperaAprobacion();
+        ocultarBootSplash();
         return;
       }
 
@@ -2084,6 +2114,7 @@ async function initApp() {
       const currentHash = window.location.hash || '';
       if (currentHash === '#profiles' || currentHash === '#perfiles') {
         renderProfileSelector(handleProfileSelected, true);
+        ocultarBootSplash();
         return;
       }
 
@@ -2097,6 +2128,7 @@ async function initApp() {
       } else {
         renderProfileSelector(handleProfileSelected);
       }
+      ocultarBootSplash();
 
       // ── ESCUCHA EN TIEMPO REAL: Si el Súper Admin borra o cancela la cuenta, cerrar sesión inmediatamente (<100ms) ──
       if (!isMaster && user && user.uid) {
@@ -2195,6 +2227,7 @@ async function initApp() {
         document.documentElement.classList.contains('is-public-mode') ||
         isPublicViewActive;
       if (isPublic) {
+        ocultarBootSplash();
         return;
       }
       document.documentElement.classList.remove('is-superadmin-mode');
@@ -2213,6 +2246,7 @@ async function initApp() {
       if (mainApp) mainApp.style.display = 'none';
       const loginSc = document.getElementById('login-screen');
       if (loginSc) loginSc.style.display = 'flex';
+      ocultarBootSplash();
     }
   });
 

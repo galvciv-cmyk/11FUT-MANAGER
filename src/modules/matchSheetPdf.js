@@ -819,7 +819,7 @@ export function abrirModalPlanillaJuegoPDF(contexto = 'tactica') {
   const buildOptions = (selectedVal, isSecond) => {
     let opts = '';
     const descActual = rivalCitacion
-      ? `📋 Alineación y Citación actual (vs ${escapeHTML(rivalCitacion)})`
+      ? `📋 Alineación y Convocatoria actual (vs ${escapeHTML(rivalCitacion)})`
       : `📋 Alineación y Convocados actuales (Rival en blanco)`;
 
     opts += `<option value="actual" ${selectedVal === 'actual' ? 'selected' : ''}>${descActual}</option>`;

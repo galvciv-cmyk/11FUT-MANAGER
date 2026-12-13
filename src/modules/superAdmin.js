@@ -1575,12 +1575,12 @@ export async function renderSubtabMarquesinas(container) {
           <label style="font-size:11px;color:#888;display:block;margin-bottom:4px;">Logo (URL o Archivo PNG/SVG):</label>
           <div style="display:flex;gap:8px;align-items:stretch;">
             <input type="text" id="sa-sp-logo-url" placeholder="https://... o sube una imagen" style="margin:0;flex:1;min-width:180px;">
-            <button type="button" class="btn btn-blue" onclick="document.getElementById('sa-sp-file-input').click()" style="width:auto;flex-shrink:0;padding:0 16px;min-height:48px;font-size:12px;white-space:nowrap;">Subir</button>
+            <button type="button" class="btn btn-blue" onclick="document.getElementById('sa-sp-file-input').click()" style="width:auto;flex-shrink:0;padding:0 16px;min-height:46px;font-size:12px;white-space:nowrap;">Subir</button>
             <input type="file" id="sa-sp-file-input" accept="image/*" style="display:none;">
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
-          <button onclick="window._agregarNuevoPatrocinante()" class="btn btn-gold" style="font-size:12px;padding:10px 18px;font-weight:900;flex:1;">
+          <button onclick="window._agregarNuevoPatrocinante()" class="btn btn-gold" style="font-size:12px;min-height:46px;font-weight:900;flex:1;">
             💾 AGREGAR A LA MARQUESINA
           </button>
         </div>
