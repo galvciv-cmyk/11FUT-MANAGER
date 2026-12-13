@@ -66,6 +66,7 @@ body {
 /* ── BOTONES / INPUTS (GLASSMORPHISM & ESTÁNDARES EMIL KOWALSKI / LEONXLNX) ── */
 input,
 select,
+textarea,
 button {
   font-family: inherit;
   outline: none;
@@ -80,7 +81,8 @@ input[type="number"],
 input[type="date"],
 input[type="time"],
 input[type="search"],
-select {
+select,
+textarea {
   width: 100%;
   min-height: 48px; /* Área táctil táctica recomendada (48px) */
   background: rgba(8, 12, 18, 0.75) !important;
@@ -94,13 +96,16 @@ select {
   margin-bottom: 8px;
   transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
   color-scheme: dark;
+  resize: vertical;
 }
 
 /* FOCO CLARO Y ACCESIBLE (WCAG Focus-Visible) */
 input:focus,
 select:focus,
+textarea:focus,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   border-color: var(--oro) !important;
   box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.45), 0 0 16px rgba(212, 175, 55, 0.35) !important;
   outline: none;
@@ -114,7 +119,8 @@ button:focus-visible {
 
 /* ERRORES VISIBLES: Borde, shake de microinteracción y mensaje semántico */
 input.input-error,
-select.input-error {
+select.input-error,
+textarea.input-error {
   border-color: #ef4444 !important;
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.4) !important;
   animation: inputShake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
@@ -410,7 +416,8 @@ body.theme-light input[type="tel"],
 body.theme-light input[type="number"],
 body.theme-light input[type="date"],
 body.theme-light input[type="time"],
-body.theme-light select {
+body.theme-light select,
+body.theme-light textarea {
   background: rgba(255, 255, 255, 0.9) !important;
   border: 1px solid rgba(0, 0, 0, 0.16) !important;
   color: #0f172a !important;
@@ -419,7 +426,8 @@ body.theme-light select {
 
 
 body.theme-light input:focus,
-body.theme-light select:focus {
+body.theme-light select:focus,
+body.theme-light textarea:focus {
   border-color: #b8860b !important;
   box-shadow: 0 0 12px rgba(184, 134, 11, 0.3);
 }

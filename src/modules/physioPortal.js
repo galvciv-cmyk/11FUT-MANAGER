@@ -113,8 +113,8 @@ export function renderPhysioPortal(containerOverride = null) {
             <div style="font-size:12px;color:#cbd5e1;">Seguimiento clínico centralizado de lesionados en entrenamientos y partidos oficiales</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn" onclick="window._fisioAbrirNuevoParteModal()" style="width:auto;padding:10px 16px;font-size:12px;font-weight:900;background:linear-gradient(135deg,#9333ea,#7e22ce);color:#fff;border:none;">
-              ➕ NUEVO PARTE MÉDICO
+            <button type="button" class="btn btn-gold" onclick="window._fisioAbrirNuevoParteModal()" style="width:auto;padding:10px 18px;font-size:12px;font-weight:900;box-shadow:0 4px 14px rgba(212,175,55,0.28);">
+              <span style="font-size:15px;font-weight:900;line-height:1;">+</span> REPORTAR LESIÓN
             </button>
           </div>
         </div>
@@ -407,7 +407,7 @@ window._fisioAbrirNuevoParteModal = (catPreseleccionada = '') => {
   };
 
   modalContent.innerHTML = `
-    <div class="modal-title" style="color:#e9d5ff;">🏥 REGISTRAR NUEVO PARTE MÉDICO</div>
+    <div class="modal-title" style="color:var(--oro);">🩺 REPORTAR LESIÓN DE JUGADOR</div>
     <div class="card" style="margin:0;">
       <label style="font-size:11px;color:var(--oro);font-weight:800;display:block;margin-bottom:4px;">⚽ Categoría:</label>
       <select id="fisio-new-cat" onchange="window._fisioCambiarCatNuevoParte(this.value)" style="margin-bottom:10px;">
@@ -441,7 +441,7 @@ window._fisioAbrirNuevoParteModal = (catPreseleccionada = '') => {
       <textarea id="fisio-new-notas" rows="3" placeholder="Indicaciones de reposo, crioterapia, sesiones..." style="margin-bottom:12px;"></textarea>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button type="button" class="btn" style="background:#9333ea;color:#fff;font-weight:900;" onclick="window._fisioGuardarNuevoParte()">🏥 REGISTRAR PARTE</button>
+        <button type="button" class="btn btn-gold" style="font-weight:900;" onclick="window._fisioGuardarNuevoParte()">🩺 GUARDAR REPORTE CLÍNICO</button>
         <button type="button" class="btn btn-gray" onclick="document.getElementById('modal').style.display='none'">CANCELAR</button>
       </div>
     </div>

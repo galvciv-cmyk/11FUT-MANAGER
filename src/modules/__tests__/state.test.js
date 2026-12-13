@@ -81,8 +81,8 @@ describe('Módulo de Estado (state.js)', () => {
     expect(saved.customKits?.local).toBeUndefined();
   });
 
-  it('debe contener la matriz oficial exacta de precios para todos los 8 niveles de DTs', () => {
-    expect(TABLA_PLANES_SAAS).toHaveLength(8);
+  it('debe contener la matriz oficial exacta de precios para todos los 10 niveles de DTs', () => {
+    expect(TABLA_PLANES_SAAS).toHaveLength(10);
 
     // 1 DT: ❌ No admin, $5 mensual, $50 anual, $5.00 costo por DT
     const p1 = obtenerPlanPorDTs(1);

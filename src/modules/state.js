@@ -88,12 +88,14 @@ export const TABLA_PLANES_SAAS = [
   { dts: 5, admin: true, fisio: true, gkCoach: true, mensual: 20, anual: 200, costoRealDtMes: 4.00, nombre: 'Plan Academia 5 DTs', desc: 'Estructura integral para academias medianas con Fisio y Preparador de Porteros.' },
   { dts: 6, admin: true, fisio: true, gkCoach: true, mensual: 23, anual: 230, costoRealDtMes: 3.83, nombre: 'Plan Club Elite 6 DTs', desc: 'Alto rendimiento multidepartamental con 6 DTs, Fisio y Preparador de Porteros.' },
   { dts: 7, admin: true, fisio: true, gkCoach: true, mensual: 26, anual: 260, costoRealDtMes: 3.71, nombre: 'Plan Club Elite 7 DTs', desc: 'Ecosistema integral para clubes de gran escala con Fisio y Preparador de Porteros.' },
-  { dts: 8, admin: true, fisio: true, gkCoach: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Institución Máxima 8 DTs', desc: 'Capacidad máxima institucional con tarifa preferencial + Fisioterapia y Preparador de Porteros incluidos.' },
+  { dts: 8, admin: true, fisio: true, gkCoach: true, mensual: 28, anual: 280, costoRealDtMes: 3.50, nombre: 'Plan Club Elite 8 DTs', desc: 'Ecosistema avanzado para 8 DTs con Panel Admin, Fisioterapia y Preparador de Porteros.' },
+  { dts: 9, admin: true, fisio: true, gkCoach: true, mensual: 31, anual: 310, costoRealDtMes: 3.44, nombre: 'Plan Academia Pro 9 DTs', desc: 'Estructura superior para 9 categorías con Panel Admin, Fisioterapia y Preparador de Porteros.' },
+  { dts: 10, admin: true, fisio: true, gkCoach: true, mensual: 34, anual: 340, costoRealDtMes: 3.40, nombre: 'Plan Institución Máxima 10 DTs', desc: 'Capacidad máxima institucional para 10 DTs con tarifa preferencial + Admin, Fisioterapia y Preparador de Porteros.' },
 ];
 export const TABLA_SAAS_PLANES = TABLA_PLANES_SAAS;
 
 export function obtenerPlanPorDTs(dts) {
-  const count = Math.min(8, Math.max(1, parseInt(dts, 10) || 1));
+  const count = Math.min(10, Math.max(1, parseInt(dts, 10) || 1));
   return TABLA_PLANES_SAAS.find(p => p.dts === count) || TABLA_PLANES_SAAS[0];
 }
 

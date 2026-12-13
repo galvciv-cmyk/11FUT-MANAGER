@@ -3,6 +3,7 @@ import {
   perfil,
   categoriasData,
   TABLA_PLANES_SAAS,
+  obtenerPlanPorDTs,
   tienePlanFisioterapia,
   tienePlanStaffEspecializado,
   asegurarPerfilesEspecializados
@@ -31,6 +32,12 @@ describe('Planes Admin (Fisio + Porteros), Dossier Cracs y Portal Porteros', () 
       expect(plan.fisio).toBe(true);
       expect(plan.gkCoach).toBe(true);
     });
+
+    const plan10 = obtenerPlanPorDTs(10);
+    expect(plan10.dts).toBe(10);
+    expect(plan10.admin).toBe(true);
+    expect(plan10.fisio).toBe(true);
+    expect(plan10.gkCoach).toBe(true);
 
     perfil.maxPerfiles = 3; // Plan 2 DTs
     const creado = asegurarPerfilesEspecializados();

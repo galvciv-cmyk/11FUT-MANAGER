@@ -658,7 +658,7 @@ function renderTarjetaClubHTML(c) {
           ${(() => {
             const dtsPlan = maxP <= 1 ? 1 : (maxP - 1);
             const planInfo = obtenerPlanPorDTs(dtsPlan);
-            const labelPlan = dtsPlan > 8 ? `Plan Institucional (${dtsPlan} DTs)` : `${planInfo.nombre} ($${planInfo.mensual}/m)`;
+            const labelPlan = dtsPlan > 10 ? `Plan Institucional (${dtsPlan} DTs)` : `${planInfo.nombre} ($${planInfo.mensual}/m)`;
             return `<span style="color:var(--oro);font-weight:800;background:rgba(212,175,55,0.12);padding:2px 8px;border-radius:6px;">${labelPlan}</span>`;
           })()}
           <span>Vence: ${esMaster ? 'Vitalicio (Infinito)' : (isNaN(fechaExp.getTime()) ? 'Pendiente' : fechaExp.toLocaleDateString())}</span>
@@ -1355,14 +1355,14 @@ window._cambiarPlanClubDirecto = (pubDocId, email, clubNombre, uid, currentMaxP 
       <label style="font-size:11.5px;color:var(--oro);font-weight:800;display:block;margin-bottom:6px;">Selecciona un Plan Estándar:</label>
       <select id="sa-select-plan-dts" style="margin-bottom:10px;">
         ${TABLA_PLANES_SAAS.map(pl => `
-          <option value="${pl.dts}" ${pl.dts === currentDts ? 'selected' : ''}>${pl.nombre} (${pl.dts} DT${pl.dts > 1 ? 's' : ''}${pl.fisio ? ' + Fisioterapia' : ''} — $${pl.mensual}/m)</option>
+          <option value="${pl.dts}" ${pl.dts === currentDts ? 'selected' : ''}>${pl.nombre} (${pl.dts} DT${pl.dts > 1 ? 's' : ''}${pl.fisio ? ' + Fisio + Porteros' : ''} — $${pl.mensual}/m)</option>
         `).join('')}
-        <option value="__custom__" ${currentDts > 8 ? 'selected' : ''}>🏢 Academia Personalizada (+8 DTs)</option>
+        <option value="__custom__" ${currentDts > 10 ? 'selected' : ''}>🏢 Academia Personalizada (+10 DTs)</option>
       </select>
 
-      <div id="sa-custom-dts-wrap" style="display:${currentDts > 8 ? 'block' : 'none'};margin-bottom:10px;">
+      <div id="sa-custom-dts-wrap" style="display:${currentDts > 10 ? 'block' : 'none'};margin-bottom:10px;">
         <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:4px;">Cantidad total de Entrenadores (DTs) permitidos:</label>
-        <input type="number" id="sa-custom-dts-num" value="${currentDts > 8 ? currentDts : 12}" min="9" max="100" style="margin-bottom:0;">
+        <input type="number" id="sa-custom-dts-num" value="${currentDts > 10 ? currentDts : 12}" min="11" max="100" style="margin-bottom:0;">
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
@@ -1573,9 +1573,9 @@ export async function renderSubtabMarquesinas(container) {
         </div>
         <div>
           <label style="font-size:11px;color:#888;display:block;margin-bottom:4px;">Logo (URL o Archivo PNG/SVG):</label>
-          <div style="display:flex;gap:6px;">
-            <input type="text" id="sa-sp-logo-url" placeholder="https://... o sube una imagen" style="margin:0;flex:1;">
-            <button class="btn btn-blue" onclick="document.getElementById('sa-sp-file-input').click()" style="padding:0 12px;font-size:12px;white-space:nowrap;">Subir</button>
+          <div style="display:flex;gap:8px;align-items:stretch;">
+            <input type="text" id="sa-sp-logo-url" placeholder="https://... o sube una imagen" style="margin:0;flex:1;min-width:180px;">
+            <button type="button" class="btn btn-blue" onclick="document.getElementById('sa-sp-file-input').click()" style="width:auto;flex-shrink:0;padding:0 16px;min-height:48px;font-size:12px;white-space:nowrap;">Subir</button>
             <input type="file" id="sa-sp-file-input" accept="image/*" style="display:none;">
           </div>
         </div>

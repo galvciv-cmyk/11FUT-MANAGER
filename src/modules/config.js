@@ -247,7 +247,7 @@ export async function abrirConfig() {
         const maxP = perfil.maxPerfiles || 1;
         const dtsPlan = maxP <= 1 ? 1 : (maxP - 1);
         const planInfo = obtenerPlanPorDTs(dtsPlan);
-        const planTxt = dtsPlan > 8 ? `Plan Institucional (${dtsPlan} DTs)` : planInfo.nombre;
+        const planTxt = dtsPlan > 10 ? `Plan Institucional (${dtsPlan} DTs)` : planInfo.nombre;
         let vencTxt = '';
         if (perfil.fechaVencimiento) {
           try {
@@ -448,7 +448,7 @@ export function renderPerfilesPinsUI() {
   if (!cont) return;
 
   const isMaster = isSuperAdmin();
-  const maxContratado = isMaster ? 8 : (perfil.maxPerfiles || 1);
+  const maxContratado = isMaster ? 11 : (perfil.maxPerfiles || 1);
   const esAdmin = esAdminOEntrenadorUnico(currentProfile);
   const puedeGestionarPins = esAdmin || maxContratado === 1 || isMaster;
 
@@ -730,7 +730,7 @@ window._eliminarPerfilConfig = (profId) => {
 
 window._agregarNuevoPerfilDT = () => {
   const isMaster = isSuperAdmin();
-  const maxContratado = isMaster ? 8 : (perfil.maxPerfiles || 1);
+  const maxContratado = isMaster ? 11 : (perfil.maxPerfiles || 1);
   const _perfilesSinFisio = (perfil.profiles || []).filter(p => p.rol !== 'FISIO' && p.id !== 'fisio' && p.rol !== 'GK_COACH' && p.id !== 'gk_coach');
   if (_perfilesSinFisio.length >= maxContratado && false) { /* skip old */ }
   if (_perfilesSinFisio.length >= maxContratado) {
